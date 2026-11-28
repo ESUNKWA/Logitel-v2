@@ -35,13 +35,17 @@ class SaleController extends Controller
 
         $base = Sale::query()->where('department', $department->value)->where('sold_at', '>=', $start)->where('sold_at', '<', $end);
         $valid = (clone $base)->valid()->with('lines')->get();
+        // Free-text search (Sale::scopeSearch, client request 2026-11-28): over every day, not only the one shown.
+        $q = trim(mb_substr($request->string('q')->toString(), 0, 80));
+        $list = $q === '' ? clone $base : Sale::query()->where('department', $department->value)->search($q);
 
         return view('admin.sales.index', [
             'department' => $department,
             'day' => $day,
             'today' => BusinessDay::today(),
             'status' => $status,
-            'sales' => (clone $base)->where('status', $status)
+            'q' => $q,
+            'sales' => (clone $list)->where('status', $status)
                 ->with(['invoice' => fn ($q) => $q->withSum('payments', 'amount'), 'reservation.room', 'creator'])
                 ->orderByDesc('sold_at')->orderByDesc('id')->paginate(50)->withQueryString(),
             'totals' => [

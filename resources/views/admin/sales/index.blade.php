@@ -38,6 +38,29 @@
         </div>
     </form>
 
+    {{-- Free-text search over every day (Sale::scopeSearch, client request 2026-11-28), run as you
+         type (admin.js [data-live-search]: #sales-results is swapped in, no reload). --}}
+    <form method="GET" action="{{ route('admin.sales.index', $slug) }}" class="admin-card collect-search" role="search" data-live-search="#sales-results">
+        @if ($status === 'annulee')
+            <input type="hidden" name="statut" value="annulee">
+        @endif
+        <div class="input-group">
+            <span class="input-group-text"><i class="far fa-search"></i></span>
+            <input type="search" name="q" value="{{ $q }}" class="form-control" maxlength="80" autocomplete="off" enterkeyhint="search"
+                placeholder="Rechercher une vente : table, client, chambre, n° de facture, article…" aria-label="Rechercher une vente {{ $department->getLabel() }}">
+            <button type="submit" class="btn btn-primary">Rechercher</button>
+        </div>
+    </form>
+
+    <div id="sales-results" data-live-results>
+    @if ($q !== '')
+        <div class="small text-muted mb-3 live-search-summary">
+            {{ $sales->total() }} vente{{ $sales->total() > 1 ? 's' : '' }} {{ $status === 'annulee' ? 'annulée'.($sales->total() > 1 ? 's' : '') : '' }} pour « {{ $q }} », toutes journées confondues
+            · <a href="{{ route('admin.sales.index', $slug) }}">Effacer la recherche</a>
+        </div>
+    @endif
+
+    @if ($q === '')
     <div class="row g-3 mb-3">
         <div class="col-6 col-md-4">
             <div class="admin-card mb-0 h-100">
@@ -61,12 +84,14 @@
         @endif
     </div>
 
+    @endif
+
     <div class="admin-card p-0">
         <div class="table-responsive">
             <table class="table align-middle mb-0">
                 <thead>
                     <tr>
-                        <th>Heure</th>
+                        <th>{{ $q !== '' ? 'Date' : 'Heure' }}</th>
                         <th>Vente</th>
                         <th class="text-end">Total</th>
                         <th class="text-end">Reste dû</th>
@@ -78,7 +103,7 @@
                     @forelse ($sales as $sale)
                         @php($remaining = max(0, (float) $sale->invoice?->amount - (float) $sale->invoice?->payments_sum_amount))
                         <tr>
-                            <td class="text-nowrap">{{ $sale->sold_at->format('H\hi') }}</td>
+                            <td class="text-nowrap">{{ $sale->sold_at->format($q !== '' ? 'd/m/Y H\hi' : 'H\hi') }}</td>
                             <td>
                                 <span class="file-ref">{{ $sale->reference() }}</span>
                                 @if ($sale->label)
@@ -102,7 +127,7 @@
                             <td class="text-end"><a href="{{ route('admin.sales.show', [$slug, $sale]) }}" class="btn btn-sm btn-outline-primary">Ouvrir</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="text-center text-muted py-4">Aucune vente {{ $status === 'annulee' ? 'annulée' : '' }} pour cette journée.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-4">@if ($q !== '')Aucune vente ne correspond à « {{ $q }} ».@else Aucune vente {{ $status === 'annulee' ? 'annulée' : '' }} pour cette journée.@endif</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -110,4 +135,5 @@
     </div>
 
     {{ $sales->links() }}
+    </div>
 @endsection

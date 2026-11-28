@@ -3803,3 +3803,10 @@ body > .ts-dropdown.ek-select__dropdown { z-index: 1060; } /* lists attached to 
 .sale-off-menu[open] > summary::before { transform: rotate(90deg); }
 .home-service__menu { margin-top: 4px; font-size: .8rem; font-weight: 600; color: #6b5212; overflow-wrap: anywhere; }
 .home-service__menu i { color: var(--ek-gold); margin-right: 2px; }
+.sale-filter { margin-bottom: 14px; }
+.sale-filter .input-group-text { background: var(--ek-surface); color: var(--ek-muted); }
+
+/* Search as you type (admin.js [data-live-search]): a discreet sign while the results load. */
+form[data-live-search].is-searching .input-group-text i { animation: live-search-pulse .8s ease-in-out infinite; color: var(--ek-primary); }
+@keyframes live-search-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { form[data-live-search].is-searching .input-group-text i { animation: none; } }

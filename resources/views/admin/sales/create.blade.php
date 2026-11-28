@@ -32,6 +32,14 @@
                 <div class="col-lg-7">
                     <div class="admin-card">
                         <h5>Prestations</h5>
+                        {{-- Instant filter of the catalogue (admin.js [data-sale-filter-input], client request 2026-11-28): not posted. --}}
+                        <div class="sale-filter">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="far fa-search"></i></span>
+                                <input type="search" class="form-control" placeholder="Filtrer : bissap, poulet…" aria-label="Filtrer les prestations" autocomplete="off" enterkeyhint="search" data-sale-filter-input>
+                            </div>
+                            <p class="small text-muted mt-2 mb-0" data-sale-filter-empty hidden>Aucune prestation ne correspond.</p>
+                        </div>
                         @error('items')<div class="alert alert-danger py-2">{{ $message }}</div>@enderror
                         {{-- Restaurant: today's menu (business day) first, the other dishes folded below (client request, 2026-11-28). --}}
                         @if ($menuDay)

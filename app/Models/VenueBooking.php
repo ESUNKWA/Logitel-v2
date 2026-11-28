@@ -114,6 +114,31 @@ class VenueBooking extends Model
         return $this->belongsTo(User::class, 'confirmed_by');
     }
 
+    /**
+     * Free-text search of the venue bookings (client request, 2026-11-28): every word typed is found
+     * in the contact, organisation, title or phone (with or without spaces), the venue's name or
+     * the invoice number.
+     */
+    public function scopeSearch(Builder $query, string $text): Builder
+    {
+        foreach (\App\Support\TextSearch::words($text) as $word) {
+            $like = $word['like'];
+            $digits = $word['digits'];
+            $query->where(function (Builder $w) use ($like, $digits) {
+                $w->whereRaw('lower(client_name) like ?', [$like])
+                    ->orWhereRaw('lower(organization) like ?', [$like])
+                    ->orWhereRaw('lower(title) like ?', [$like])
+                    ->orWhereHas('venue', fn (Builder $v) => $v->whereRaw('lower(name) like ?', [$like]))
+                    ->orWhereHas('sale.invoice', fn (Builder $i) => $i->whereRaw('lower(number) like ?', [$like]));
+                if (strlen($digits) >= 3) {
+                    $w->orWhereRaw(\App\Support\TextSearch::phoneColumn('client_phone').' like ?', ['%'.$digits.'%']);
+                }
+            });
+        }
+
+        return $query;
+    }
+
     public function scopeNotCancelled(Builder $query): Builder
     {
         return $query->where('status', '!=', self::STATUS_CANCELLED);

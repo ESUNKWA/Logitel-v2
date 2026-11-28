@@ -33,11 +33,31 @@
         </div>
     @endunless
 
-    <ul class="nav nav-tabs mb-3">
+    <ul class="nav nav-tabs mb-3" id="events-tabs">
         @foreach ($tabs as $key => $label)
-            <li class="nav-item"><a class="nav-link {{ $tab === $key ? 'active' : '' }}" @if ($tab === $key) aria-current="page" @endif href="{{ route('admin.events.index', ['onglet' => $key]) }}">{{ $label }}</a></li>
+            <li class="nav-item"><a class="nav-link {{ $tab === $key ? 'active' : '' }}" @if ($tab === $key) aria-current="page" @endif href="{{ route('admin.events.index', array_filter(['onglet' => $key, 'q' => $q])) }}">{{ $label }}</a></li>
         @endforeach
     </ul>
+
+    {{-- Free-text search within the tab (VenueBooking::scopeSearch, client request 2026-11-28), run as
+         you type (admin.js [data-live-search]: the tabs keep the text, the list is swapped in). --}}
+    <form method="GET" action="{{ route('admin.events.index') }}" class="admin-card collect-search" role="search" data-live-search="#events-tabs, #events-results">
+        <input type="hidden" name="onglet" value="{{ $tab }}">
+        <div class="input-group">
+            <span class="input-group-text"><i class="far fa-search"></i></span>
+            <input type="search" name="q" value="{{ $q }}" class="form-control" maxlength="80" autocomplete="off" enterkeyhint="search"
+                placeholder="Rechercher : client, organisation, objet, téléphone, salle, n° de facture…" aria-label="Rechercher une réservation de salle">
+            <button type="submit" class="btn btn-primary">Rechercher</button>
+        </div>
+    </form>
+
+    <div id="events-results" data-live-results>
+    @if ($q !== '')
+        <div class="small text-muted mb-3 live-search-summary">
+            {{ $bookings->total() }} réservation{{ $bookings->total() > 1 ? 's' : '' }} pour « {{ $q }} » dans « {{ $tabs[$tab] }} »
+            · <a href="{{ route('admin.events.index', ['onglet' => $tab]) }}">Effacer la recherche</a>
+        </div>
+    @endif
 
     <div class="admin-card p-0">
         <div class="table-responsive">
@@ -77,7 +97,7 @@
                             <td class="text-end"><a href="{{ route('admin.events.show', $booking) }}" class="btn btn-sm btn-outline-primary">Ouvrir</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="text-center text-muted py-4">Aucune réservation.</td></tr>
+                        <tr><td colspan="8" class="text-center text-muted py-4">{{ $q !== '' ? 'Aucune réservation ne correspond à « '.$q.' » dans cet onglet.' : 'Aucune réservation.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -85,4 +105,5 @@
     </div>
 
     {{ $bookings->links() }}
+    </div>
 @endsection

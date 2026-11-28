@@ -22,7 +22,7 @@
     </div>
 
     {{-- « Aujourd'hui » = due by the end of the business day (Invoice::scopeDueBy), the home card's link. --}}
-    <ul class="nav nav-pills mb-3 reservation-tabs">
+    <ul class="nav nav-pills mb-3 reservation-tabs" id="collect-tabs">
         @foreach (['aujourdhui' => 'Aujourd\'hui', 'tout' => 'Tout'] as $key => $label)
             <li class="nav-item">
                 <a href="{{ route('admin.front-desk.collect', array_filter(['periode' => $key === 'tout' ? null : $key, 'q' => $q])) }}" class="nav-link {{ $period === $key ? 'active' : '' }}" @if ($period === $key) aria-current="page" @endif>
@@ -33,7 +33,8 @@
     </ul>
 
     {{-- Free-text search (Invoice::scopeSearch), kept within the current tab. --}}
-    <form method="GET" action="{{ route('admin.front-desk.collect') }}" class="admin-card collect-search" role="search">
+    {{-- Run as you type (admin.js [data-live-search]): the tabs and their counts, and the list, are swapped in. --}}
+    <form method="GET" action="{{ route('admin.front-desk.collect') }}" class="admin-card collect-search" role="search" data-live-search="#collect-tabs, #collect-results">
         @if ($period === 'aujourdhui')
             <input type="hidden" name="periode" value="aujourdhui">
         @endif
@@ -43,13 +44,15 @@
                 placeholder="Client, téléphone, chambre, n° de facture, table…" aria-label="Rechercher une facture à encaisser">
             <button type="submit" class="btn btn-primary">Rechercher</button>
         </div>
-        @if ($q !== '')
-            <div class="small text-muted mt-2">
-                {{ $invoices->total() }} résultat{{ $invoices->total() > 1 ? 's' : '' }} pour « {{ $q }} »
-                · <a href="{{ route('admin.front-desk.collect', $period === 'aujourdhui' ? ['periode' => 'aujourdhui'] : []) }}">Effacer la recherche</a>
-            </div>
-        @endif
     </form>
+
+    <div id="collect-results" data-live-results>
+    @if ($q !== '')
+        <div class="small text-muted mb-3 live-search-summary">
+            {{ $invoices->total() }} résultat{{ $invoices->total() > 1 ? 's' : '' }} pour « {{ $q }} »
+            · <a href="{{ route('admin.front-desk.collect', $period === 'aujourdhui' ? ['periode' => 'aujourdhui'] : []) }}">Effacer la recherche</a>
+        </div>
+    @endif
 
     <div class="fd-list">
         @forelse ($invoices as $invoice)
@@ -112,4 +115,5 @@
     </div>
 
     {{ $invoices->links() }}
+    </div>
 @endsection

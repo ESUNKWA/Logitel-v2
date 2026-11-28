@@ -1838,8 +1838,10 @@
 (function () {
     'use strict';
 
-    document.querySelectorAll('.admin-content table').forEach(function (table) {
-        if (!table.tHead || table.classList.contains('table-keep') || table.closest('.dash-data, details')) {
+    // Run on the page's content at load, and again on a block replaced by the live search (window.ekTableCards).
+    var cards = function (root) {
+    root.querySelectorAll('table').forEach(function (table) {
+        if (!table.tHead || table.classList.contains('table-keep') || table.classList.contains('table-cards') || table.closest('.dash-data, details')) {
             return;
         }
 
@@ -1885,8 +1887,8 @@
 
     // Editing grids (.table-stack: one form per line, e.g. catalogue, venues): they stay out of
     // the list cards (.table-keep) but get their labels to be stacked as forms when narrow.
-    document.querySelectorAll('.admin-content table.table-stack').forEach(function (table) {
-        if (!table.tHead) {
+    root.querySelectorAll('table.table-stack').forEach(function (table) {
+        if (!table.tHead || table.classList.contains('table-stack-ready')) {
             return;
         }
         var headers = Array.prototype.map.call(table.tHead.rows[0].cells, function (th) {
@@ -1907,6 +1909,178 @@
             });
         });
         table.classList.add('table-stack-ready');
+    });
+    };
+
+    var content = document.querySelector('.admin-content');
+    if (content) {
+        cards(content);
+    }
+    window.ekTableCards = cards;
+})();
+
+// --- Instant filter of a sale's catalogue (client request, 2026-11-28) ---
+// « Nouvelle vente »: typing in [data-sale-filter-input] keeps the items whose name holds every word
+// (case and accents ignored), hides the empty categories, opens « Hors menu » when it holds a match.
+// [Enter] never submits the sale from there; [Escape] clears the filter. The field isn't posted.
+(function () {
+    'use strict';
+
+    var norm = function (text) {
+        return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    };
+
+    document.querySelectorAll('[data-sale-filter-input]').forEach(function (input) {
+        var form = input.closest('form');
+        var empty = form ? form.querySelector('[data-sale-filter-empty]') : null;
+        if (!form) {
+            return;
+        }
+        var apply = function () {
+            var words = norm(input.value).split(/\s+/).filter(Boolean);
+            var shown = 0;
+            form.querySelectorAll('.sale-item').forEach(function (item) {
+                var name = item.querySelector('.sale-item__name');
+                var match = words.every(function (word) { return norm(name ? name.textContent : '').indexOf(word) !== -1; });
+                item.hidden = !match;
+                if (match) {
+                    shown++;
+                }
+            });
+            form.querySelectorAll('.sale-items').forEach(function (group) {
+                var any = !!group.querySelector('.sale-item:not([hidden])');
+                group.hidden = !any;
+                var heading = group.previousElementSibling;
+                if (heading && heading.tagName === 'H6') {
+                    heading.hidden = !any;
+                }
+            });
+            var offMenu = form.querySelector('.sale-off-menu');
+            if (offMenu) {
+                var anyOff = !!offMenu.querySelector('.sale-item:not([hidden])');
+                if (words.length && anyOff) {
+                    offMenu.open = true;
+                }
+                offMenu.hidden = words.length > 0 && !anyOff;
+            }
+            if (empty) {
+                empty.hidden = !(words.length && shown === 0);
+            }
+        };
+        input.addEventListener('input', apply);
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+            } else if (event.key === 'Escape' && input.value !== '') {
+                event.preventDefault();
+                input.value = '';
+                apply();
+            }
+        });
+    });
+})();
+
+// --- Search as you type (client request, 2026-11-28: no « Rechercher » button to click) ---
+// A search form marked data-live-search="#block, #other" fetches its page ~300 ms after the last key
+// and swaps in the listed blocks (results, tabs and their counts) from the answer: no reload, so the
+// field keeps its focus and caret and no key is lost. The address follows (history.replaceState),
+// a request still running is cancelled by the next one, and the « Rechercher » button is hidden
+// (kept for when this script doesn't run). On any failure the page is simply loaded.
+(function () {
+    'use strict';
+
+    if (!window.fetch || !window.DOMParser || !window.URLSearchParams) {
+        return;
+    }
+
+    document.querySelectorAll('form[data-live-search]').forEach(function (form) {
+        var input = form.querySelector('input[name="q"]');
+        var selectors = form.getAttribute('data-live-search').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        if (!input || !selectors.length) {
+            return;
+        }
+        var button = form.querySelector('[type="submit"]');
+        if (button) {
+            button.hidden = true;
+        }
+        var timer = null;
+        var controller = null;
+        var last = input.value.trim();
+
+        var urlFor = function () {
+            var url = new URL(form.getAttribute('action') || window.location.href, window.location.href);
+            var params = new URLSearchParams();
+            new FormData(form).forEach(function (value, key) {
+                if (String(value).trim() !== '') {
+                    params.append(key, value);
+                }
+            });
+            url.search = params.toString();
+            return url;
+        };
+
+        var run = function () {
+            var url = urlFor();
+            if (controller) {
+                controller.abort();
+            }
+            controller = window.AbortController ? new AbortController() : null;
+            form.classList.add('is-searching');
+            fetch(url.toString(), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: controller ? controller.signal : undefined })
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('HTTP ' + response.status);
+                    }
+                    return response.text();
+                })
+                .then(function (html) {
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    var swapped = selectors.every(function (selector) {
+                        var current = document.querySelector(selector);
+                        var fresh = doc.querySelector(selector);
+                        if (!current || !fresh) {
+                            return false;
+                        }
+                        current.innerHTML = fresh.innerHTML;
+                        if (window.ekTableCards) {
+                            window.ekTableCards(current);
+                        }
+                        return true;
+                    });
+                    if (!swapped) {
+                        window.location.href = url.toString();
+                        return;
+                    }
+                    if (window.history && window.history.replaceState) {
+                        window.history.replaceState(null, '', url.toString());
+                    }
+                    window.dispatchEvent(new Event('resize')); // cards where a table doesn't fit
+                    form.classList.remove('is-searching');
+                })
+                .catch(function (error) {
+                    if (error && error.name === 'AbortError') {
+                        return;
+                    }
+                    window.location.href = url.toString();
+                });
+        };
+
+        input.addEventListener('input', function () {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(function () {
+                if (input.value.trim() === last) {
+                    return;
+                }
+                last = input.value.trim();
+                run();
+            }, 300);
+        });
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            window.clearTimeout(timer);
+            last = input.value.trim();
+            run();
+        });
     });
 })();
 
@@ -2047,7 +2221,7 @@
 
     document.querySelectorAll('.admin-content table').forEach(function (table) {
         if (!table.tHead || !table.tBodies.length || table.classList.contains('table-keep')
-            || table.closest('.dash-data, details, form, [data-live-block], .modal')
+            || table.closest('.dash-data, details, form, [data-live-block], [data-live-results], .modal')
             || table.querySelector('[rowspan]')) {
             return;
         }

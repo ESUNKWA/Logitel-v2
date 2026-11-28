@@ -133,6 +133,28 @@ class Sale extends Model
         return $this->belongsTo(User::class, 'cancelled_by');
     }
 
+    /**
+     * Free-text search of a service's sales (client request, 2026-11-28): every word typed is found
+     * in the label (table, client), the invoice number, an item sold, the room charged and its guest,
+     * or who typed the sale. « table 4 bissap », « 102 », « FAC-2026 ».
+     */
+    public function scopeSearch(Builder $query, string $text): Builder
+    {
+        foreach (\App\Support\TextSearch::words($text) as $word) {
+            $like = $word['like'];
+            $query->where(fn (Builder $w) => $w
+                ->whereRaw('lower(sales.label) like ?', [$like])
+                ->orWhereHas('invoice', fn (Builder $i) => $i->whereRaw('lower(number) like ?', [$like]))
+                ->orWhereHas('lines', fn (Builder $l) => $l->whereRaw('lower(label) like ?', [$like]))
+                ->orWhereHas('reservation', fn (Builder $r) => $r
+                    ->whereHas('room', fn (Builder $room) => $room->whereRaw('lower(number) like ?', [$like]))
+                    ->orWhereHas('guest', fn (Builder $g) => $g->whereRaw('lower(first_name) like ?', [$like])->orWhereRaw('lower(last_name) like ?', [$like])))
+                ->orWhereHas('creator', fn (Builder $u) => $u->whereRaw('lower(name) like ?', [$like])));
+        }
+
+        return $query;
+    }
+
     public function scopeValid(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_VALID);

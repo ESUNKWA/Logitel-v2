@@ -27,7 +27,10 @@ class VenueBookingController extends Controller
     public function index(Request $request): View
     {
         $tab = array_key_exists((string) $request->query('onglet'), self::TABS) ? (string) $request->query('onglet') : 'a-venir';
-        $query = VenueBooking::query()->with(['venue', 'sale.invoice' => fn ($q) => $q->withSum('payments', 'amount')]);
+        // Free-text search (VenueBooking::scopeSearch, client request 2026-11-28), within the tab.
+        $search = trim(mb_substr($request->string('q')->toString(), 0, 80));
+        $query = VenueBooking::query()->with(['venue', 'sale.invoice' => fn ($q) => $q->withSum('payments', 'amount')])
+            ->when($search !== '', fn ($q) => $q->search($search));
         $query = match ($tab) {
             'passees' => $query->notCancelled()->where('end_at', '<=', now())->orderByDesc('start_at'),
             'annulees' => $query->where('status', VenueBooking::STATUS_CANCELLED)->orderByDesc('start_at'),
@@ -37,6 +40,7 @@ class VenueBookingController extends Controller
         return view('admin.events.index', [
             'tab' => $tab,
             'tabs' => self::TABS,
+            'q' => $search,
             'bookings' => $query->paginate(30)->withQueryString(),
             'hasVenues' => Venue::query()->active()->exists(),
         ]);
