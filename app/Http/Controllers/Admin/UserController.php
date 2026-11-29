@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserRequest;
+use App\Models\OrderTab;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -54,7 +55,7 @@ class UserController extends Controller
 
         return view('admin.users.edit', [
             'user' => $user,
-            'roles' => $this->grantableRoles($request->user()),
+            'roles' => $this->grantableRoles($request->user(), $user),
         ]);
     }
 
@@ -87,12 +88,14 @@ class UserController extends Controller
      *
      * @return Collection<int, Role>
      */
-    private function grantableRoles(User $actor): Collection
+    private function grantableRoles(User $actor, ?User $editing = null): Collection
     {
         return Role::query()
             ->orderBy('name')
             ->get()
             ->filter(fn (Role $role) => $actor->canGrantRole($role))
+            // « Serveur / Serveuse » only when the hotel takes orders (Configuration → Hôtel, 2026-11-29).
+            ->filter(fn (Role $role) => $role->slug !== 'serveur' || OrderTab::enabled() || $editing?->role_id === $role->id)
             ->values();
     }
 }

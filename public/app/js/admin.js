@@ -2084,6 +2084,34 @@
     });
 })();
 
+// --- « Commandes » board refreshed every 15 s (client request, 2026-11-28) ---
+// The notes change on other phones (another waitress, the réception): [data-orders-refresh] is
+// fetched again and swapped in, unless the page is hidden or a field in it has the focus. An
+// expired session answers the login page: nothing is swapped.
+(function () {
+    'use strict';
+
+    var board = document.querySelector('[data-orders-refresh]');
+    if (!board || !window.fetch || !window.DOMParser) {
+        return;
+    }
+    window.setInterval(function () {
+        var active = document.activeElement;
+        if (document.hidden || (active && board.contains(active) && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName))) {
+            return;
+        }
+        fetch(window.location.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (response) { return response.ok ? response.text() : null; })
+            .then(function (html) {
+                var fresh = html ? new DOMParser().parseFromString(html, 'text/html').querySelector('[data-orders-refresh]') : null;
+                if (fresh) {
+                    board.innerHTML = fresh.innerHTML;
+                }
+            })
+            .catch(function () {});
+    }, 15000);
+})();
+
 // --- Cards only where a table doesn't fit (client request, 2026-11-28: every screen responsive) ---
 // The switch follows the room each table actually has — the manager's sidebar takes 256 px, so a
 // 1024 px tablet leaves ~700 px to a list — rather than the screen width: a list (.table-cards) or

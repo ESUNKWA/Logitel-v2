@@ -22,7 +22,9 @@
 </a>
 
 <nav class="simple-nav" aria-label="Navigation principale">
-    <a href="{{ route('admin.dashboard') }}" class="{{ $isActive('admin.dashboard', 'admin.front-desk.*') }}"><i class="far fa-home"></i> Accueil</a>
+    @unless (auth()->user()->can('orders.manage') && auth()->user()->cannot('rooms.view') && auth()->user()->cannot('dashboard.revenue'))
+        <a href="{{ route('admin.dashboard') }}" class="{{ $isActive('admin.dashboard', 'admin.front-desk.*') }}"><i class="far fa-home"></i> Accueil</a>
+    @endunless
     @can('rooms.view')
         <a href="{{ route('admin.rooms.board') }}" class="{{ $isActive('admin.rooms.*') }}"><i class="far fa-hotel"></i> Chambres</a>
     @endcan
@@ -35,6 +37,12 @@
                 <span class="badge rounded-pill bg-warning text-dark" title="Demandes en ligne en attente">{{ $pendingBookings }}</span>
             @endif
         </a>
+    @endcan
+    @can('orders.manage')
+        @if (\App\Models\OrderTab::enabled())
+            {{-- Customers' notes at the restaurant and the bar (client request, 2026-11-28). --}}
+            <a href="{{ route('admin.orders.index') }}" class="{{ $isActive('admin.orders.*') }}"><i class="far fa-concierge-bell"></i> Commandes</a>
+        @endif
     @endcan
     @can('payments.create')
         {{-- Top link (client request, 2026-11-09); phones reach it through « Plus ». --}}

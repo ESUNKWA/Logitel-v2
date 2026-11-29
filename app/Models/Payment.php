@@ -193,6 +193,10 @@ class Payment extends Model
     {
         // Never from input (not fillable). Runs after RecordsCreator has set created_by.
         static::creating(function (Payment $payment) {
+            // A waitress (orders, no prise de service) keeps her own till (client request, 2026-11-28).
+            if ($payment->attributed_to === null && $payment->created_by !== null && User::query()->find($payment->created_by)?->keepsOwnTill()) {
+                $payment->attributed_to = $payment->created_by;
+            }
             $payment->attributed_to ??= DutyShift::attributeeAt(now()) ?? $payment->created_by;
             // The invoice's service (per-service turnover), read from the database — never from input.
             $payment->department = Invoice::query()->whereKey($payment->invoice_id)->value('department') ?? Department::Hebergement->value;

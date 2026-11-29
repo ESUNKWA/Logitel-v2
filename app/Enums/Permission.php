@@ -31,6 +31,7 @@ enum Permission: string
     case SalesCancel = 'sales.cancel';
     case CatalogManage = 'catalog.manage';
     case EventsManage = 'events.manage';
+    case OrdersManage = 'orders.manage';
     case ExpensesCreate = 'expenses.create';
     case ExpensesValidate = 'expenses.validate';
     case DashboardRevenue = 'dashboard.revenue';
@@ -67,6 +68,7 @@ enum Permission: string
             self::SalesCreate => 'Enregistrer des ventes (restauration, bar, plage et piscine), y compris le report sur la chambre d\'un client hébergé, et voir les ventes',
             self::SalesCancel => 'Annuler une vente (avec un motif ; une vente déjà encaissée doit d\'abord être remboursée)',
             self::CatalogManage => 'Gérer le catalogue des prestations (plats, boissons, entrées, locations…), les salles et leurs prix',
+            self::OrdersManage => 'Prendre les commandes des clients du restaurant et du bar (notes), les marquer servies, les encaisser et fermer les notes',
             self::EventsManage => 'Réserver les salles (réunions et événements) : devis, confirmation, modification, acompte, planning',
             self::ExpensesCreate => 'Demander une dépense (avec justificatif ; elle attend la validation du gérant) et voir ses propres dépenses',
             self::ExpensesValidate => 'Voir toutes les dépenses, les valider, les refuser ou les annuler, gérer leurs catégories (ses propres dépenses sont validées d\'office)',
@@ -93,6 +95,7 @@ enum Permission: string
             self::InvoicesView, self::PaymentsCreate, self::PaymentsDelete => 'Factures et paiements',
             self::SalesCreate, self::SalesCancel, self::CatalogManage => 'Ventes (restauration, bar, plage et piscine)',
             self::EventsManage => 'Réunions et événements',
+            self::OrdersManage => 'Commandes (restaurant et bar)',
             self::ExpensesCreate, self::ExpensesValidate => 'Dépenses',
             self::DashboardRevenue => 'Tableau de bord',
             self::AlertsCheckout => 'Alertes',

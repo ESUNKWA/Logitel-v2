@@ -75,6 +75,11 @@ return [
     // 2026-11-27: every hotel ticks its own); a service not offered is hidden and blocked.
     'services' => '',
 
+    // « Commandes » (customers' notes at the restaurant and the bar, client request 2026-11-28): an
+    // option each hotel ticks in Configuration → Hôtel (client decision, 2026-11-29: off by default);
+    // needs the restaurant or the bar. '1' = on.
+    'orders' => '',
+
     // « Formation » menu entry: address of the training (UAT) environment, opened in a new tab.
     // Editable in Configuration → Paramètres; empty = no menu entry.
     'training_url' => env('TRAINING_URL', ''),

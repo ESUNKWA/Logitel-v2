@@ -14,6 +14,7 @@ use App\Models\Reservation;
 use App\Models\Room;
 use App\Support\BusinessDay;
 use App\Support\FinanceStats;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -30,8 +31,14 @@ class DashboardController extends Controller
     /**
      * /admin: the front-desk home in "Mode simple", the figures dashboard in "Mode complet".
      */
-    public function home(Request $request): View
+    public function home(Request $request): View|RedirectResponse
     {
+        // Waiters / waitresses (orders, no rooms nor figures): their screen is « Commandes » (client request, 2026-11-28).
+        $user = $request->user();
+        if ($user->can('orders.manage') && $user->cannot('rooms.view') && $user->cannot('dashboard.revenue')) {
+            return redirect()->route('admin.orders.index');
+        }
+
         return $request->user()->usesSimpleUi()
             ? app(FrontDeskController::class)->home($request)
             : $this->index($request);

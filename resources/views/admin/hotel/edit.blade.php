@@ -174,6 +174,17 @@
             </div>
             @error('services')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
             @error('services.*')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+
+            {{-- « Commandes » is an option (client request, 2026-11-29): off by default. --}}
+            <div class="hotel-option mt-3">
+                <input type="hidden" name="orders" value="0">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" name="orders" value="1" id="option-orders" @checked(old('orders', (string) config('hotel.orders', '') === '1' ? '1' : '0') === '1')>
+                    <label class="form-check-label fw-semibold" for="option-orders"><i class="far fa-concierge-bell text-muted"></i> Prise de commandes au restaurant et au bar</label>
+                </div>
+                <div class="form-text">Les serveurs et serveuses ouvrent une note par table ou par client, ajoutent les commandes, les marquent servies et les encaissent (menu « Commandes », rôle « Serveur / Serveuse »). Demande la restauration ou le bar. Désactivée, les ventes se font comme avant avec « Nouvelle vente ».</div>
+                @error('orders')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+            </div>
         </div>
 
         <button type="submit" class="btn btn-primary">Enregistrer les informations</button>

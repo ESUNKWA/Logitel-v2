@@ -143,6 +143,16 @@ class User extends Authenticatable
             && $this->role->grants(Permission::DutyTake);
     }
 
+    /**
+     * Waiters and waitresses (client request, 2026-11-28): they take and cash the customers' orders
+     * but take no « prise de service » — what they cash is theirs, not the receptionist's of the day.
+     */
+    public function keepsOwnTill(): bool
+    {
+        return $this->is_active && $this->role !== null && ! $this->role->is_system
+            && $this->role->grants(Permission::OrdersManage) && ! $this->role->grants(Permission::DutyTake);
+    }
+
     public function hasPermission(Permission|string $permission): bool
     {
         return $this->is_active && $this->role !== null && $this->role->grants($permission);

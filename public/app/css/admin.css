@@ -3810,3 +3810,62 @@ body > .ts-dropdown.ek-select__dropdown { z-index: 1060; } /* lists attached to 
 form[data-live-search].is-searching .input-group-text i { animation: live-search-pulse .8s ease-in-out infinite; color: var(--ek-primary); }
 @keyframes live-search-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { form[data-live-search].is-searching .input-group-text i { animation: none; } }
+
+/* ================================================================== Commandes (client request, 2026-11-28)
+   The customers' notes at the restaurant and the bar — phone first (the waitress's screen). */
+.order-new { padding: 16px; }
+.order-new__row { display: flex; gap: 8px; }
+.order-new__row .form-control { flex: 1 1 auto; min-width: 0; }
+.order-new__row .btn { flex-shrink: 0; }
+.order-new__room summary { cursor: pointer; color: var(--ek-primary); font-weight: 600; }
+.order-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
+.order-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--ek-radius); background: var(--ek-surface); border: 1px solid var(--ek-border); border-left: 5px solid var(--ek-success); box-shadow: var(--ek-shadow); color: var(--ek-ink); text-decoration: none; min-width: 0; transition: transform .12s ease, box-shadow .12s ease; }
+.order-card:hover { color: var(--ek-ink); transform: translateY(-2px); box-shadow: var(--ek-shadow-lg); }
+.order-card.is-waiting { border-left-color: var(--ek-warning); }
+.order-card.is-due { border-left-color: var(--ek-danger); }
+.order-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.order-card__label { font-weight: 800; font-size: 1.08rem; overflow-wrap: anywhere; }
+.order-card__total { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.order-card__badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.order-card__badges .badge { font-size: .78rem; padding: .4em .6em; }
+.order-card__meta { font-size: .8rem; color: var(--ek-muted); }
+.order-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 10px; margin-bottom: 18px; }
+.order-figure { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--ek-radius); background: var(--ek-surface); border: 1px solid var(--ek-border); box-shadow: var(--ek-shadow); }
+.order-figure span { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ek-muted); }
+.order-figure strong { font-size: 1.4rem; color: var(--ek-ink); font-variant-numeric: tabular-nums; }
+.order-figure strong small { font-size: .8rem; color: var(--ek-muted); }
+.order-figure.is-due strong { color: var(--ek-danger); }
+.order-figure.is-ok strong { color: var(--ek-success); }
+.order-rounds { display: grid; gap: 12px; margin-bottom: 18px; }
+.order-round { margin: 0; padding: 14px 16px; border-left: 5px solid var(--ek-success); }
+.order-round.is-waiting { border-left-color: var(--ek-warning); }
+.order-round__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+.order-round__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .92rem; }
+.order-round__lines li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--ek-border); overflow-wrap: anywhere; }
+.order-round__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
+.order-round__actions { display: flex; gap: 8px; flex: 1 1 260px; justify-content: flex-end; }
+.order-round__actions form { flex: 0 1 auto; }
+.order-round__actions .btn { min-height: 44px; font-weight: 700; }
+.order-add > summary, .order-room > summary { cursor: pointer; font-weight: 800; color: var(--ek-ink); list-style: none; font-size: 1.02rem; }
+.order-add > summary::-webkit-details-marker, .order-room > summary::-webkit-details-marker { display: none; }
+.order-service { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid var(--ek-border); font-family: var(--ek-font); font-size: 1rem; font-weight: 800; color: var(--ek-ink); }
+.order-service:first-of-type { border-top: 0; padding-top: 0; }
+.order-add__submit { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 16px -16px -16px; padding: 12px 16px; background: var(--ek-surface); border-top: 1px solid var(--ek-border); border-radius: 0 0 var(--ek-radius) var(--ek-radius); }
+.order-add__total { font-weight: 800; font-size: 1.1rem; color: var(--ek-ink); font-variant-numeric: tabular-nums; }
+.order-close { margin: 8px 0 18px; }
+@media (max-width: 860px) {
+    .order-add__submit { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 575.98px) {
+    .order-round__actions { flex-basis: 100%; }
+    .order-round__actions form { flex: 1 1 0; }
+    .order-round__actions .btn { width: 100%; }
+    .order-add__submit .btn { flex: 1 1 100%; }
+    .order-new__row .btn { padding-inline: 14px; }
+}
+
+/* « Commandes » switched off (orders/disabled.blade.php) */
+.orders-off { max-width: 640px; margin: 24px auto; padding: 32px 24px; text-align: center; }
+.orders-off__icon { font-size: 2.4rem; color: var(--ek-muted); margin-bottom: 12px; }
+.orders-off__title { font-family: var(--ek-font); font-size: 1.15rem; font-weight: 800; color: var(--ek-ink); margin-bottom: 10px; text-wrap: balance; }
+.hotel-option { padding-top: 14px; border-top: 1px solid var(--ek-border); }

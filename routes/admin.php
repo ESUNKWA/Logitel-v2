@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\GuestController;
 use App\Http\Controllers\Admin\HotelInfoController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\LiveFiguresController;
+use App\Http\Controllers\Admin\OrderTabController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PerkController;
 use App\Http\Controllers\Admin\PilotageController;
@@ -51,6 +52,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VenueBookingController;
 use App\Http\Controllers\Admin\VenueController;
 use App\Http\Middleware\EnsureDutyTaken;
+use App\Http\Middleware\EnsureOrdersEnabled;
 use App\Http\Middleware\EnsureServiceOffered;
 use App\Http\Middleware\EnsureStaffAccountIsUsable;
 use App\Http\Middleware\NormalizeMoneyInputs;
@@ -102,6 +104,18 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
             Route::get('/{sale}', [SaleController::class, 'show'])->middleware('can:sales.create')->whereNumber('sale')->name('sales.show');
             Route::get('/{sale}/recu', [SaleController::class, 'receipt'])->middleware('can:sales.create')->whereNumber('sale')->name('sales.receipt');
             Route::post('/{sale}/annuler', [SaleController::class, 'cancel'])->middleware('can:sales.cancel')->whereNumber('sale')->name('sales.cancel');
+        });
+        // Customers' orders at the restaurant and the bar (client request, 2026-11-28): notes, rounds, cashing.
+        Route::prefix('/commandes')->middleware('can:orders.manage')->group(function () {
+            Route::get('/', [OrderTabController::class, 'index'])->middleware('can:orders.manage')->name('orders.index');
+            Route::post('/', [OrderTabController::class, 'store'])->middleware(['can:orders.manage', EnsureOrdersEnabled::class])->name('orders.store');
+            Route::get('/{tab}', [OrderTabController::class, 'show'])->middleware(['can:orders.manage', EnsureOrdersEnabled::class])->whereNumber('tab')->name('orders.show');
+            Route::post('/{tab}/commandes', [OrderTabController::class, 'addOrder'])->middleware(['can:orders.manage', EnsureOrdersEnabled::class])->whereNumber('tab')->name('orders.add');
+            Route::post('/{tab}/commandes/{order}/servie', [OrderTabController::class, 'serve'])->middleware(['can:orders.manage', EnsureOrdersEnabled::class])->whereNumber(['tab', 'order'])->name('orders.serve');
+            Route::post('/{tab}/commandes/{order}/annuler', [OrderTabController::class, 'cancelOrder'])->middleware(['can:orders.manage', EnsureOrdersEnabled::class])->whereNumber(['tab', 'order'])->name('orders.cancel');
+            Route::post('/{tab}/encaisser', [OrderTabController::class, 'settle'])->middleware(['can:orders.manage', 'can:payments.create', EnsureOrdersEnabled::class])->whereNumber('tab')->name('orders.settle');
+            Route::post('/{tab}/chambre', [OrderTabController::class, 'chargeRoom'])->middleware(['can:orders.manage', EnsureOrdersEnabled::class])->whereNumber('tab')->name('orders.room');
+            Route::post('/{tab}/fermer', [OrderTabController::class, 'close'])->middleware(['can:orders.manage', EnsureOrdersEnabled::class])->whereNumber('tab')->name('orders.close');
         });
         // Meetings & events: room bookings (events.manage), cancelling (sales.cancel), venues (catalog.manage).
         Route::get('/evenements', [VenueBookingController::class, 'index'])->middleware(['can:events.manage', EnsureServiceOffered::class.':evenements'])->name('events.index');

@@ -31,6 +31,28 @@ class HotelInfoRequest extends FormRequest
     /**
      * @return array<string, mixed>
      */
+    /**
+     * « Prise de commandes » (client request, 2026-11-29): only with the restaurant or the bar, and
+     * never switched off while notes are still open (their rounds would become unreachable).
+     */
+    public function after(): array
+    {
+        return [
+            function (\Illuminate\Validation\Validator $validator) {
+                $services = (array) $this->input('services', []);
+                $withFood = in_array(Department::Restauration->value, $services, true) || in_array(Department::Bar->value, $services, true);
+                $wanted = $this->boolean('orders') && $withFood;
+                if ($this->boolean('orders') && ! $withFood) {
+                    $validator->errors()->add('orders', 'La prise de commandes demande la restauration ou le bar : cochez au moins l\'un des deux.');
+                }
+                $open = \App\Models\OrderTab::query()->open()->count();
+                if (! $wanted && $open > 0 && \App\Models\OrderTab::enabled()) {
+                    $validator->errors()->add('orders', $open.' note'.($open > 1 ? 's sont encore ouvertes' : ' est encore ouverte').' dans « Commandes » : fermez-'.($open > 1 ? 'les' : 'la').' avant de désactiver la prise de commandes.');
+                }
+            },
+        ];
+    }
+
     public function rules(): array
     {
         $phone = ['nullable', 'string', 'max:40', 'regex:/^\+?[0-9][0-9 .\-\/()]{5,38}$/'];
@@ -56,6 +78,7 @@ class HotelInfoRequest extends FormRequest
             // Services offered besides the accommodation (unticked = not offered: hidden and blocked).
             'services' => ['nullable', 'array', 'max:'.count(Department::salesServices())],
             'services.*' => ['distinct', Rule::in(array_map(fn ($d) => $d->value, Department::salesServices()))],
+            'orders' => ['nullable', 'boolean'],
             // A real, decodable raster image (no SVG: it could carry scripts).
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024', 'dimensions:min_width=50,min_height=20,max_width=4000,max_height=4000'],
             'remove_logo' => ['nullable', 'boolean'],
@@ -88,6 +111,7 @@ class HotelInfoRequest extends FormRequest
             'hotel_facebook' => 'page Facebook',
             'hotel_instagram' => 'compte Instagram',
             'services' => 'services proposés',
+            'orders' => 'prise de commandes',
             'services.*' => 'service',
             'logo' => 'logo',
             'login_background' => 'image de fond de la connexion',

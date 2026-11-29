@@ -105,6 +105,13 @@
                             <i class="far {{ $saleService->icon() }}"></i> {{ $saleService->getLabel() }}
                         </a>
                     @endforeach
+                    @can('orders.manage')
+                        @if (\App\Models\OrderTab::enabled())
+                            <a href="{{ route('admin.orders.index') }}" class="{{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
+                                <i class="far fa-concierge-bell"></i> Commandes
+                            </a>
+                        @endif
+                    @endcan
                     @if (\App\Enums\Department::Evenements->isOffered())
                         @can('events.manage')
                             <a href="{{ route('admin.events.index') }}" class="{{ request()->routeIs('admin.events.*') ? 'active' : '' }}">
