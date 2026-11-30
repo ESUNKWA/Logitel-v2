@@ -95,7 +95,7 @@ final class DepartmentRevenue
     }
 
     /**
-     * Services shown: those the hotel offers (Configuration → Hôtel — hébergement always), plus
+     * Services shown: those the hotel offers (Configuration → Modules — hébergement always), plus
      * one no longer offered that still has cash in a compared period (its history is kept).
      *
      * @param  array<string, array{amount: float, count: int}>  ...$totals

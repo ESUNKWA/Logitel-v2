@@ -48,9 +48,14 @@ class HotelSettings
         'hotel_instagram' => 'hotel.info.instagram',
         'hotel_logo' => 'hotel.info.logo',
         'hotel_login_background' => 'hotel.info.login_background',
+        // Modules of the hotel (Configuration → Modules, the Prestataire only — client request 2026-11-30).
         'hotel_services' => 'hotel.services',
         'hotel_orders' => 'hotel.orders',
+        'module_website' => 'modules.website',
     ];
+
+    /** The keys of Configuration → Modules (journal: « Modules de l'hôtel modifiés »). */
+    public const MODULE_KEYS = ['hotel_services', 'hotel_orders', 'module_website'];
 
     /** French names of the settings, for the journal d'activité. */
     public const LABELS = [
@@ -64,6 +69,7 @@ class HotelSettings
         'hotel_facebook' => 'Facebook', 'hotel_instagram' => 'Instagram', 'hotel_logo' => 'Logo', 'hotel_login_background' => 'Photo de la page de connexion',
         'hotel_services' => 'Services proposés',
         'hotel_orders' => 'Prise de commandes (restaurant et bar)',
+        'module_website' => 'Site web public',
     ];
 
     /**
@@ -118,8 +124,12 @@ class HotelSettings
             }
         }
         if ($changes !== []) {
-            $hotel = array_filter(array_keys($values), fn ($k) => str_starts_with($k, 'hotel_')) !== [];
-            Audit::record($hotel ? 'settings.hotel' : 'settings.updated', 'configuration', $hotel ? 'Informations de l\'hôtel modifiées' : 'Paramètres modifiés', null, null, null, $changes);
+            if (array_diff(array_keys($values), self::MODULE_KEYS) === []) {
+                Audit::record('settings.modules', 'configuration', 'Modules de l\'hôtel modifiés', null, null, null, $changes);
+            } else {
+                $hotel = array_filter(array_keys($values), fn ($k) => str_starts_with($k, 'hotel_')) !== [];
+                Audit::record($hotel ? 'settings.hotel' : 'settings.updated', 'configuration', $hotel ? 'Informations de l\'hôtel modifiées' : 'Paramètres modifiés', null, null, null, $changes);
+            }
         }
     }
 

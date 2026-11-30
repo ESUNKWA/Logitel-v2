@@ -78,7 +78,7 @@ enum Department: string
     }
 
     /**
-     * Services the hotel offers (Configuration → Hôtel, client request 2026-11-27): the
+     * Services the hotel offers (Configuration → Modules, client request 2026-11-27): the
      * accommodation always, then the ticked ones. A service not offered is hidden everywhere and
      * its pages are blocked (EnsureServiceOffered); its past sales stay in the figures.
      *

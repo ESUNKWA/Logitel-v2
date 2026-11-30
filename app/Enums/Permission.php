@@ -46,6 +46,7 @@ enum Permission: string
     case ActivityView = 'activity.view';
     case SiteManage = 'site.manage';
     case SiteStats = 'site.stats';
+    case ModulesManage = 'modules.manage';
 
     public function getLabel(): string
     {
@@ -84,6 +85,7 @@ enum Permission: string
             self::ActivityView => "Consulter le journal d'activité (qui a fait quoi, quand) et l'exporter",
             self::SiteManage => 'Gérer le contenu du site web (accueil, services, galerie, événements)',
             self::SiteStats => 'Voir les statistiques de visite du site web',
+            self::ModulesManage => 'Activer ou désactiver les modules de l\'hôtel (site web, services, commandes) — Prestataire uniquement',
         };
     }
 
@@ -104,6 +106,7 @@ enum Permission: string
             self::DutyTake, self::DutyManage => 'Prise de service',
             self::UsersManage, self::RolesManage, self::SettingsManage, self::ActivityView => 'Administration',
             self::SiteManage, self::SiteStats => 'Site web',
+            self::ModulesManage => 'Prestataire',
         };
     }
 
@@ -114,7 +117,16 @@ enum Permission: string
      */
     public function isSystemOnly(): bool
     {
-        return $this === self::AffectationsDelete;
+        return in_array($this, [self::AffectationsDelete, self::ModulesManage], true);
+    }
+
+    /**
+     * Held by the Prestataire (the software provider, client request 2026-11-30) only — not even by
+     * the Gérant: which modules the hotel has (website, services, orders) is the provider's call.
+     */
+    public function isProviderOnly(): bool
+    {
+        return $this === self::ModulesManage;
     }
 
     /**

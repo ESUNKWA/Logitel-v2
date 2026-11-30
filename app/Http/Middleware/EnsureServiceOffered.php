@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The pages of a service the hotel doesn't offer (Configuration → Hôtel → Services proposés) are
+ * The pages of a service the hotel doesn't offer (Configuration → Modules → Services proposés) are
  * not found (404), even typed by hand: nothing can be sold or booked for it. The service is the
  * middleware parameter (Department value, e.g. `evenements`), else the `{department}` URL slug.
  */

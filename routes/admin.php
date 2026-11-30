@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\GuestController;
 use App\Http\Controllers\Admin\HotelInfoController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\LiveFiguresController;
+use App\Http\Controllers\Admin\ModulesController;
 use App\Http\Controllers\Admin\OrderTabController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PerkController;
@@ -251,6 +252,10 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
 
         Route::get('/hotel', [HotelInfoController::class, 'edit'])->middleware('can:settings.manage')->name('hotel.edit');
         Route::put('/hotel', [HotelInfoController::class, 'update'])->middleware('can:settings.manage')->name('hotel.update');
+
+        // The hotel's modules (website, services, « Commandes »): the Prestataire only (2026-11-30).
+        Route::get('/modules', [ModulesController::class, 'edit'])->middleware('can:modules.manage')->name('modules.edit');
+        Route::put('/modules', [ModulesController::class, 'update'])->middleware('can:modules.manage')->name('modules.update');
 
         // « Dépenses » (V2): requested with a receipt, validated by the Gérant. Never deleted.
         Route::get('/depenses', [ExpenseController::class, 'index'])->middleware('can:expenses.access')->name('expenses.index');

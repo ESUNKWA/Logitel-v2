@@ -9,7 +9,6 @@ use App\Http\Controllers\Site\ServiceController;
 use App\Http\Controllers\Site\StayRequestController;
 use App\Http\Middleware\EnsureWebsiteEnabled;
 use App\Http\Middleware\RecordSiteVisit;
-use App\Support\Modules;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,11 +17,12 @@ use Illuminate\Support\Facades\Route;
  * The site only reads what the application publishes; the guests' room request (/demande) is
  * the one place it writes.
  */
-// The website is a module sold separately (offer « Gestion + Site », config/modules.php): without
-// it, its pages answer 404 and "/" opens the application (EnsureWebsiteEnabled). One exception:
-// the application alone on its own sub-domain (ADMIN_DOMAIN without SITE_DOMAIN) — those pages,
-// open to every host, would shadow its root, so they aren't registered at all.
-$websitePages = Modules::website() || config('routing.site_domain') || ! config('routing.admin_domain');
+// The website is a module (Configuration → Modules, config/modules.php): without it, its pages
+// answer 404 and "/" opens the application (EnsureWebsiteEnabled) — checked on each request, the
+// Prestataire switching it without a restart. The site needs its own address: with the application
+// alone on its sub-domain (ADMIN_DOMAIN without SITE_DOMAIN), these pages, open to every host, would
+// shadow its root, so they aren't registered at all.
+$websitePages = config('routing.site_domain') || ! config('routing.admin_domain');
 
 // Every public page is counted (anonymously) for « Site web → Statistiques ».
 Route::domain(config('routing.site_domain'))->middleware([EnsureWebsiteEnabled::class, RecordSiteVisit::class])->group(function () use ($websitePages) {

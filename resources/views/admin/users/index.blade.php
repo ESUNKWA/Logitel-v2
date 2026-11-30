@@ -47,6 +47,9 @@
                         <td class="text-end">
                             @if ($currentUser->canManageUser($user))
                                 <a href="{{ route('admin.users.edit', $user) }}" class="btn btn-sm btn-outline-primary">Modifier</a>
+                            @elseif ($user->role?->isProvider() && $user->isNot($currentUser))
+                                {{-- The software provider's account (2026-11-30): shown, never changed from here. --}}
+                                <span class="badge bg-light text-muted border" title="Compte de votre prestataire : il ne se modifie pas depuis l'application."><i class="far fa-lock"></i> Lecture seule</span>
                             @endif
                         </td>
                     </tr>

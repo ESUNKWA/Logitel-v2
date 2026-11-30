@@ -94,6 +94,8 @@ class UserController extends Controller
             ->orderBy('name')
             ->get()
             ->filter(fn (Role $role) => $actor->canGrantRole($role))
+            // « Prestataire » is given from the server only (php artisan hotel:create-provider).
+            ->filter(fn (Role $role) => ! $role->isProvider() || $editing?->role_id === $role->id)
             // « Serveur / Serveuse » only when the hotel takes orders (Configuration → Hôtel, 2026-11-29).
             ->filter(fn (Role $role) => $role->slug !== 'serveur' || OrderTab::enabled() || $editing?->role_id === $role->id)
             ->values();

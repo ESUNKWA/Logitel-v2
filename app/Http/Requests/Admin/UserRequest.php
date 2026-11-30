@@ -54,6 +54,8 @@ class UserRequest extends FormRequest
 
                 if ($role && ! $this->user()->canGrantRole($role)) {
                     $validator->errors()->add('role_id', "Vous ne pouvez pas attribuer un rôle disposant de droits que vous n'avez pas.");
+                } elseif ($role?->isProvider() && ! ($target instanceof User && $target->role_id === $role->id)) {
+                    $validator->errors()->add('role_id', 'Le rôle « Prestataire » ne s\'attribue que depuis le serveur.');
                 }
             },
         ];

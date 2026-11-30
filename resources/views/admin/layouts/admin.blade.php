@@ -188,7 +188,7 @@
                             </button>
                             <div class="admin-sidebar__group-items" id="sidebar-group-config" @unless ($configOpen) hidden @endunless>
                                 @can('catalog.manage')
-                                    {{-- Only for the services the hotel offers (Configuration → Hôtel). --}}
+                                    {{-- Only for the services the hotel offers (Configuration → Modules). --}}
                                     @if (\App\Enums\Department::offeredSalesServices() !== [])
                                         <a href="{{ route('admin.catalog.index') }}" class="{{ request()->routeIs('admin.catalog.*') ? 'active' : '' }}">
                                             <i class="far fa-list"></i> Catalogue des prestations
@@ -215,6 +215,14 @@
                                     <a href="{{ route('admin.hotel.edit') }}" class="{{ request()->routeIs('admin.hotel.*') ? 'active' : '' }}">
                                         <i class="far fa-building"></i> Hôtel
                                     </a>
+                                @endcan
+                                @can('modules.manage')
+                                    {{-- The Prestataire only (client request, 2026-11-30). --}}
+                                    <a href="{{ route('admin.modules.edit') }}" class="{{ request()->routeIs('admin.modules.*') ? 'active' : '' }}">
+                                        <i class="far fa-puzzle-piece"></i> Modules
+                                    </a>
+                                @endcan
+                                @can('settings.manage')
                                     <a href="{{ route('admin.settings.edit') }}" class="{{ request()->routeIs('admin.settings.*') ? 'active' : '' }}">
                                         <i class="far fa-sliders-h"></i> Paramètres
                                     </a>

@@ -19,6 +19,7 @@ final class NavGroups
     /** @var list<string> */
     public const CONFIGURATION = [
         'admin.hotel.*',
+        'admin.modules.*',
         'admin.room-types.*',
         'admin.special-rates.*',
         'admin.perks.*',

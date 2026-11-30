@@ -107,11 +107,17 @@ Pour créer un autre gérant ou **réinitialiser un mot de passe oublié** :
 docker compose exec app php artisan hotel:create-manager
 ```
 
+**Compte Prestataire** (éditeur du logiciel) : tous les droits du gérant, plus **Configuration → Modules** (site web, services proposés, prise de commandes), que lui seul peut modifier. Il ne se crée que depuis le serveur, avec un mot de passe d'au moins 12 caractères (majuscules, minuscules et chiffres). Relancer la commande réinitialise le mot de passe. Le gérant voit ce compte dans « Personnel », en lecture seule.
+
+```bash
+docker compose exec app php artisan hotel:create-provider
+```
+
 **Ne lancez pas `db:seed` en production** (il crée un compte avec le mot de passe `password` et des chambres de démonstration).
 
 Ouvrez ensuite `http://IP_DU_VPS/admin`, connectez-vous, puis :
 
-1. **Configuration → Hôtel** : nom, téléphone, adresse, logo…
+1. **Configuration → Hôtel** : nom, téléphone, adresse, logo… (les modules, eux, sont activés par le compte Prestataire dans **Configuration → Modules**)
 2. **Configuration → Types de chambre**, puis **Chambres**
 3. **Configuration → Paramètres** : horaires, largeur du ticket…
 4. **Personnel** : comptes des réceptionnistes
@@ -184,7 +190,7 @@ docker compose restart app
    ```
    Le site répond alors sur `www…` et l'application à la racine de `gestion…` (plus de `/admin`). **Réimprimez l'affiche QR code** : l'adresse de la page de demande change.
 
-**Offre « Gestion » seule (sans site web)** : `HOTEL_WEBSITE=false` dans `.env.production` (ou dans les variables Coolify), puis redémarrez le conteneur. L'adresse `/` ouvre l'application (page de connexion), les pages du site répondent 404, et les menus « Site web » et « Demandes en ligne » disparaissent. La page `/demande` des clients (QR code) reste disponible. Rien n'est supprimé : repasser à `true` rend le site tel qu'il était. Sur un sous-domaine, ne renseignez que l'application :
+**Offre « Gestion » seule (sans site web)** : connecté avec le compte **Prestataire**, désactivez « Site web de l'hôtel » dans **Configuration → Modules** (effet immédiat, sans redémarrage). `HOTEL_WEBSITE=false` dans `.env.production` ne fixe que la valeur de départ d'une nouvelle installation. L'adresse `/` ouvre l'application (page de connexion), les pages du site répondent 404, et les menus « Site web » et « Demandes en ligne » disparaissent. La page `/demande` des clients (QR code) reste disponible. Rien n'est supprimé : repasser à `true` rend le site tel qu'il était. Sur un sous-domaine, ne renseignez que l'application :
    ```
    HOTEL_WEBSITE=false
    SERVER_NAME="gestion.hotel-x.ci"

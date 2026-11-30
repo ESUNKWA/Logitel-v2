@@ -141,6 +141,10 @@
                     @can('settings.manage')
                         <li><a class="dropdown-item" href="{{ route('admin.hotel.edit') }}"><i class="far fa-building"></i> Hôtel</a></li>
                     @endcan
+                    @can('modules.manage')
+                        {{-- The Prestataire only (client request, 2026-11-30). --}}
+                        <li><a class="dropdown-item" href="{{ route('admin.modules.edit') }}"><i class="far fa-puzzle-piece"></i> Modules</a></li>
+                    @endcan
                     @can('catalog.manage')
                         @if (\App\Enums\Department::offeredSalesServices() !== [])
                             <li><a class="dropdown-item" href="{{ route('admin.catalog.index') }}"><i class="far fa-list"></i> Catalogue des prestations</a></li>

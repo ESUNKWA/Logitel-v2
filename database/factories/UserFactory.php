@@ -47,6 +47,14 @@ class UserFactory extends Factory
         return $this->state(fn () => ['ui_mode' => 'simple']);
     }
 
+    /** The software provider's account (2026-11-30): the Gérant's rights plus the hotel's modules. */
+    public function provider(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role_id' => Role::query()->where('slug', Role::PROVIDER)->value('id'),
+        ]);
+    }
+
     public function reception(): static
     {
         return $this->state(fn (array $attributes) => [

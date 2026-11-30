@@ -270,7 +270,7 @@ class OrderTab extends Model
     }
 
     /**
-     * The hotel uses « Commandes » (client request, 2026-11-29: an option of Configuration → Hôtel,
+     * The hotel uses « Commandes » (client request, 2026-11-29: an option of Configuration → Modules,
      * off by default) and offers the restaurant or the bar.
      */
     public static function enabled(): bool

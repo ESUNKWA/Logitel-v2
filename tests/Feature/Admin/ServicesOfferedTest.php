@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * « Services proposés » (Configuration → Hôtel, client request 2026-11-27): not every hotel has a
+ * « Services proposés » (client request 2026-11-27; Configuration → Modules, the Prestataire, since
+ * 2026-11-30): not every hotel has a
  * restaurant, a pool or meeting rooms. None is offered by default; only the ticked ones appear
  * (menus, catalogue, venues, Recettes, Pilotage, invoices filter), the others' pages are blocked
  * (404) — and unticking a service keeps its history in the figures.
@@ -30,17 +31,20 @@ class ServicesOfferedTest extends TestCase
 
     private User $reception;
 
+    private User $provider;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->travelTo('2026-11-27 12:00:00');
         $this->manager = User::factory()->create(['name' => 'Le Gérant']);
         $this->reception = User::factory()->reception()->create();
+        $this->provider = User::factory()->provider()->create();
     }
 
-    private function hotelInfo(array $services): array
+    private function modules(array $services): array
     {
-        return ['hotel_name' => 'Hôtel Evasion', 'hotel_phone' => '+225 07 11 22 33 44', 'services' => $services];
+        return ['website' => '1', 'services' => $services];
     }
 
     private function item(Department $department, string $name, int $price): CatalogItem
@@ -85,19 +89,21 @@ class ServicesOfferedTest extends TestCase
         $this->get(route('admin.revenue.index'))->assertOk()->assertDontSee('Tous les services');
         $this->get(route('admin.pilotage.index'))->assertOk()->assertDontSee('pilot-kpi--restauration', false);
         $this->get(route('admin.invoices.index'))->assertOk()->assertDontSee('<option value="restauration"', false);
-        $this->get(route('admin.hotel.edit'))->assertOk()->assertSee('Services proposés')
+        // The manager sees the modules, read-only; the provider ticks them.
+        $this->get(route('admin.hotel.edit'))->assertOk()->assertSee('Modules de l\'hôtel', false)->assertDontSee('name="services[]"', false);
+        $this->actingAs($this->provider)->get(route('admin.modules.edit'))->assertOk()->assertSee('Services proposés')
             ->assertSee('name="services[]" value="restauration" id="service-restauration" >', false);
     }
 
-    public function test_the_manager_ticks_the_services_offered(): void
+    public function test_the_provider_ticks_the_services_offered(): void
     {
-        $this->actingAs($this->manager)->put(route('admin.hotel.update'), $this->hotelInfo(['evenements', 'restauration']))->assertSessionHasNoErrors();
+        $this->actingAs($this->provider)->put(route('admin.modules.update'), $this->modules(['evenements', 'restauration']))->assertSessionHasNoErrors();
 
         $this->assertSame('restauration,evenements', DB::table('settings')->where('key', 'hotel_services')->value('value')); // fixed order
         $this->assertSame([Department::Hebergement, Department::Restauration, Department::Evenements], Department::offered());
-        $this->assertTrue(ActivityLog::query()->where('action', 'settings.hotel')->where('changes', 'like', '%Services propos%')->exists());
+        $this->assertTrue(ActivityLog::query()->where('action', 'settings.modules')->where('changes', 'like', '%Services propos%')->exists());
 
-        $this->get(route('admin.hotel.edit'))->assertSee('name="services[]" value="restauration" id="service-restauration" checked', false);
+        $this->get(route('admin.modules.edit'))->assertSee('name="services[]" value="restauration" id="service-restauration" checked', false);
         $this->get('/admin')->assertSee(route('admin.sales.index', 'restauration'), false)->assertSee(route('admin.events.index'), false)
             ->assertSee(route('admin.venues.index'), false)->assertDontSee(route('admin.sales.index', 'plage-piscine'), false);
         $this->get('/admin/ventes/restauration')->assertOk();
@@ -107,12 +113,18 @@ class ServicesOfferedTest extends TestCase
         $this->get(route('admin.catalog.index', ['service' => 'plage-piscine']))->assertNotFound();
 
         // Forged values refused; nothing ticked = none.
-        $this->put(route('admin.hotel.update'), $this->hotelInfo(['spa']))->assertSessionHasErrors('services.0');
-        $this->put(route('admin.hotel.update'), ['hotel_name' => 'Hôtel Evasion', 'hotel_phone' => '+225 07 11 22 33 44'])->assertSessionHasNoErrors();
+        $this->put(route('admin.modules.update'), $this->modules(['spa']))->assertSessionHasErrors('services.0');
+        // The manager saving the hotel's details doesn't touch them.
+        $this->actingAs($this->manager)->put(route('admin.hotel.update'), ['hotel_name' => 'Hôtel Evasion', 'hotel_phone' => '+225 07 11 22 33 44'])->assertSessionHasNoErrors();
+        $this->assertSame([Department::Hebergement, Department::Restauration, Department::Evenements], Department::offered());
+        $this->actingAs($this->provider)->put(route('admin.modules.update'), ['website' => '1'])->assertSessionHasNoErrors();
         $this->assertSame([Department::Hebergement], Department::offered());
 
-        // Only the manager (settings.manage) changes it.
-        $this->actingAs($this->reception)->put(route('admin.hotel.update'), $this->hotelInfo(['restauration']))->assertForbidden();
+        // Only the provider (modules.manage) changes it — not even the manager.
+        foreach ([$this->manager, $this->reception] as $user) {
+            $this->actingAs($user)->put(route('admin.modules.update'), $this->modules(['restauration']))->assertForbidden();
+            $this->get(route('admin.modules.edit'))->assertForbidden();
+        }
         $this->assertSame([Department::Hebergement], Department::offered());
     }
 

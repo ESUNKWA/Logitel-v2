@@ -16,7 +16,7 @@
     </div>
 
     @if ($services === [])
-        <div class="alert alert-info">Ni la restauration ni le bar ne sont proposés : cochez-les dans Configuration → Hôtel.</div>
+        <div class="alert alert-info">Ni la restauration ni le bar ne sont proposés{{ auth()->user()->can('modules.manage') ? ' : cochez-les dans Configuration → Modules' : ' : contactez votre prestataire' }}.</div>
     @else
         <form method="POST" action="{{ route('admin.orders.store') }}" class="admin-card order-new">
             @csrf

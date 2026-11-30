@@ -46,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
         foreach (Permission::cases() as $permission) {
             Gate::define($permission->value, fn (User $user) => match (true) {
                 $permission->requiresWebsite() && ! Modules::website() => false,
+                $permission->isProviderOnly() => $user->is_active && $user->role?->isProvider() === true,
                 $permission->isSystemOnly() => $user->is_active && $user->role?->is_system === true,
                 default => $user->hasPermission($permission),
             });

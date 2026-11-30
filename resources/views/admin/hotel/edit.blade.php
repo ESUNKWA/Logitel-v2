@@ -159,37 +159,8 @@
         </div>
         @endif
 
-        {{-- Services offered besides the accommodation (client request, 2026-11-27): a service not
-             ticked is hidden everywhere and its pages are blocked; its history stays in the figures. --}}
-        <div class="admin-card" id="services">
-            <h5><i class="far fa-concierge-bell me-2 text-primary"></i>Services proposés</h5>
-            <p class="text-muted small">L'hébergement est toujours proposé. Cochez les autres services de l'établissement : seuls ceux-là apparaissent dans les menus, le catalogue, les recettes et le pilotage. Décocher un service ne supprime rien : ses ventes passées restent dans les chiffres.</p>
-            @php
-                $ticked = old('services', array_map(fn ($d) => $d->value, \App\Enums\Department::offeredSalesServices()));
-            @endphp
-            <div class="d-flex flex-wrap gap-4">
-                @foreach (\App\Enums\Department::salesServices() as $service)
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="services[]" value="{{ $service->value }}" id="service-{{ $service->value }}" @checked(in_array($service->value, (array) $ticked, true))>
-                        <label class="form-check-label" for="service-{{ $service->value }}"><i class="far {{ $service->icon() }} text-muted"></i> {{ $service->getLabel() }}</label>
-                    </div>
-                @endforeach
-            </div>
-            @error('services')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
-            @error('services.*')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
-
-            {{-- « Commandes » is an option (client request, 2026-11-29): off by default. --}}
-            <div class="hotel-option mt-3">
-                <input type="hidden" name="orders" value="0">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" role="switch" name="orders" value="1" id="option-orders" @checked(old('orders', (string) config('hotel.orders', '') === '1' ? '1' : '0') === '1')>
-                    <label class="form-check-label fw-semibold" for="option-orders"><i class="far fa-concierge-bell text-muted"></i> Prise de commandes au restaurant et au bar</label>
-                </div>
-                <div class="form-text">Les serveurs et serveuses ouvrent une note par table ou par client, ajoutent les commandes, les marquent servies et les encaissent (menu « Commandes », rôle « Serveur / Serveuse »). Demande la restauration ou le bar. Désactivée, les ventes se font comme avant avec « Nouvelle vente ».</div>
-                @error('orders')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
-            </div>
-        </div>
-
         <button type="submit" class="btn btn-primary">Enregistrer les informations</button>
     </form>
+
+    <div class="mt-4">@include('admin.modules._summary')</div>
 @endsection

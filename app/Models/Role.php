@@ -67,6 +67,18 @@ class Role extends Model
         });
     }
 
+    /** Slug of the software provider's system role (created by migration, never editable). */
+    public const PROVIDER = 'prestataire';
+
+    /**
+     * The Prestataire (Ekwatech, client request 2026-11-30): every right of the Gérant plus the
+     * modules of the hotel. Given only from the server (php artisan hotel:create-provider).
+     */
+    public function isProvider(): bool
+    {
+        return $this->is_system && $this->slug === self::PROVIDER;
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
@@ -81,7 +93,10 @@ class Role extends Model
     public function permissionValues(): array
     {
         if ($this->is_system) {
-            return Permission::values();
+            // The Prestataire holds everything; the Gérant everything but the provider's own.
+            return $this->isProvider()
+                ? Permission::values()
+                : array_values(array_map(fn (Permission $p) => $p->value, array_filter(Permission::cases(), fn (Permission $p) => ! $p->isProviderOnly())));
         }
 
         return $this->permissionCache ??= DB::table('permission_role')

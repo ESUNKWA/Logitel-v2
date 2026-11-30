@@ -6,7 +6,7 @@
     @php
         $fcfa = fn ($v) => number_format((float) $v, 0, ',', ' ');
         $keep = array_filter(['par' => $manager ? $filters['staff'] : '', 'mode' => $filters['method']?->value, 'dossier' => $filters['kind'], 'formule' => $filters['formula']?->value, 'service' => $filters['service']?->value]);
-        // Other services: the ones the hotel offers (Configuration → Hôtel), plus one no longer
+        // Other services: the ones the hotel offers (Configuration → Modules), plus one no longer
         // offered that still has cash in the period (history) or is being filtered.
         $byService = array_values(array_filter($byService, fn ($row) => $row['department']->isOffered() || $row['total'] > 0 || $filters['service'] === $row['department']));
         $showServices = count($byService) > 1;
