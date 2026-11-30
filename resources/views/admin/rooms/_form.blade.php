@@ -33,8 +33,10 @@
 </div>
 
 @can('rooms.manage')
+    @if (\App\Support\Modules::website())
     {{-- Public presentation: what the website's room page shows (capacity and price come from the
-         room type, photos from the section below). --}}
+         room type, photos from the section below). Without the website (config/modules.php) it is
+         not shown — and, without its `presentation` marker, the saved texts are left untouched. --}}
     @php
         $amenities = collect(old('amenities', $room->amenities?->map->value->all() ?? []));
         $features = old('features', implode("\n", $room->features ?? []));
@@ -107,6 +109,7 @@
             </div>
         </div>
     </div>
+    @endif
 
     {{-- Photos (max 5, first = cover). New files are downsized and previewed in the browser
          (admin.js, [data-image-uploader]) before upload; existing ones can be ticked for removal. --}}

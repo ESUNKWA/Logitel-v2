@@ -10,7 +10,7 @@
     <div class="admin-page-header">
         <div>
             <h1>Informations de l'hôtel</h1>
-            <div class="dash-subtitle">Saisies une seule fois, elles apparaissent sur les reçus, dans l'application, sur les pages clients (/demande) et dans les coordonnées du site web. Un champ laissé vide n'est affiché nulle part.</div>
+            <div class="dash-subtitle">Saisies une seule fois, elles apparaissent sur les reçus, dans l'application, sur les pages clients (/demande){{ \App\Support\Modules::website() ? ' et dans les coordonnées du site web' : '' }}. Un champ laissé vide n'est affiché nulle part.</div>
         </div>
     </div>
 
@@ -142,6 +142,8 @@
             </div>
         </div>
 
+        @if (\App\Support\Modules::website())
+        {{-- Only the website shows them (config/modules.php); left out of the form, they stay saved. --}}
         <div class="admin-card">
             <h5><i class="far fa-share-alt me-2 text-primary"></i>Réseaux sociaux</h5>
             <p class="text-muted small">Affichés sur le site web (le lien WhatsApp est créé à partir du numéro ci-dessus).</p>
@@ -155,6 +157,7 @@
                 @endforeach
             </div>
         </div>
+        @endif
 
         {{-- Services offered besides the accommodation (client request, 2026-11-27): a service not
              ticked is hidden everywhere and its pages are blocked; its history stays in the figures. --}}

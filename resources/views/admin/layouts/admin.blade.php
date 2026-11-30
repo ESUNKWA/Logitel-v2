@@ -76,13 +76,16 @@
                         <a href="{{ route('admin.reservations.index') }}" class="{{ request()->routeIs('admin.reservations.*') ? 'active' : '' }}">
                             <i class="far fa-calendar-alt"></i> Réservations
                         </a>
-                        <a href="{{ route('admin.booking-requests.index') }}" class="{{ request()->routeIs('admin.booking-requests.*') ? 'active' : '' }}">
-                            <i class="far fa-globe"></i> Demandes en ligne
-                            @php($pendingBookings = \App\Models\BookingRequest::query()->pending()->count())
-                            @if ($pendingBookings)
-                                <span class="badge rounded-pill bg-warning text-dark ms-auto">{{ $pendingBookings }}</span>
-                            @endif
-                        </a>
+                        @if (\App\Support\Modules::website())
+                            {{-- From the website's « Réserver »: none without the website (config/modules.php). --}}
+                            <a href="{{ route('admin.booking-requests.index') }}" class="{{ request()->routeIs('admin.booking-requests.*') ? 'active' : '' }}">
+                                <i class="far fa-globe"></i> Demandes en ligne
+                                @php($pendingBookings = \App\Models\BookingRequest::query()->pending()->count())
+                                @if ($pendingBookings)
+                                    <span class="badge rounded-pill bg-warning text-dark ms-auto">{{ $pendingBookings }}</span>
+                                @endif
+                            </a>
+                        @endif
                     @endcan
                     @can('planning.view')
                         <a href="{{ route('admin.planning.index') }}" class="{{ request()->routeIs('admin.planning.*') ? 'active' : '' }}">

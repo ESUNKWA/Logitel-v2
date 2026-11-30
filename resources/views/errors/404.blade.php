@@ -1,8 +1,11 @@
-@extends('site.layouts.app')
+{{-- With the website (offer « Gestion + Site »): the site's page. Without it (« Gestion » only,
+     config/modules.php): a bare page leading to the application. --}}
+@extends(\App\Support\Modules::website() ? 'site.layouts.app' : 'errors.plain')
 
-@section('title', "Page introuvable - Hôtel Evasion")
+@section('title', \App\Support\Modules::website() ? 'Page introuvable - Hôtel Evasion' : 'Page introuvable')
 
 @section('content')
+@if (\App\Support\Modules::website())
 
 <x-site::page-hero title="404" subtitle="Page introuvable, mais nous allons vous aider à vous y retrouver." breadcrumb="404" />
 
@@ -25,4 +28,12 @@
     </div>
 </section>
 
+@else
+    <main class="plain-error">
+        <p class="plain-error__code">404</p>
+        <h1>Cette page n'existe pas.</h1>
+        <p>L'adresse est peut-être incomplète ou la page a été retirée.</p>
+        <a href="{{ route('admin.dashboard') }}">Ouvrir l'application</a>
+    </main>
+@endif
 @endsection

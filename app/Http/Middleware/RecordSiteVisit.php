@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Room;
 use App\Models\SiteVisit;
+use App\Support\Modules;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +36,8 @@ class RecordSiteVisit
 
     private function shouldRecord(Request $request, Response $response): bool
     {
-        return $request->isMethod('GET')
+        return Modules::website() // no website (config/modules.php): no « Statistiques du site »
+            && $request->isMethod('GET')
             && $response->getStatusCode() === 200
             && str_contains((string) $response->headers->get('Content-Type'), 'text/html')
             && ! $request->ajax()

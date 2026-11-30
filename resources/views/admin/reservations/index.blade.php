@@ -18,7 +18,7 @@
         @endcan
     </div>
 
-    @php($pendingBookings = \App\Models\BookingRequest::query()->pending()->count())
+    @php($pendingBookings = \App\Support\Modules::website() ? \App\Models\BookingRequest::query()->pending()->count() : 0)
     @if ($pendingBookings)
         <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2">
             <span><i class="far fa-globe"></i> <strong>{{ $pendingBookings }} demande{{ $pendingBookings > 1 ? 's' : '' }} de réservation en ligne</strong> en attente de rappel.</span>

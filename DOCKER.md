@@ -184,6 +184,16 @@ docker compose restart app
    ```
    Le site répond alors sur `www…` et l'application à la racine de `gestion…` (plus de `/admin`). **Réimprimez l'affiche QR code** : l'adresse de la page de demande change.
 
+**Offre « Gestion » seule (sans site web)** : `HOTEL_WEBSITE=false` dans `.env.production` (ou dans les variables Coolify), puis redémarrez le conteneur. L'adresse `/` ouvre l'application (page de connexion), les pages du site répondent 404, et les menus « Site web » et « Demandes en ligne » disparaissent. La page `/demande` des clients (QR code) reste disponible. Rien n'est supprimé : repasser à `true` rend le site tel qu'il était. Sur un sous-domaine, ne renseignez que l'application :
+   ```
+   HOTEL_WEBSITE=false
+   SERVER_NAME="gestion.hotel-x.ci"
+   SITE_DOMAIN=
+   ADMIN_DOMAIN=gestion.hotel-x.ci
+   APP_URL=https://gestion.hotel-x.ci
+   ```
+   Sans aucun domaine, l'application reste sous `/admin` et `/` y redirige.
+
 Caddy obtient et renouvelle **automatiquement** un certificat Let's Encrypt gratuit (les ports 80 et 443 doivent être ouverts). Le HTTPS est fortement recommandé : la page `/demande` est ouverte par les clients sur leur téléphone et la connexion du personnel transporte des mots de passe.
 
 ---

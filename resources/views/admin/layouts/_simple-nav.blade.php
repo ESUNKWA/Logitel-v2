@@ -6,7 +6,9 @@
 --}}
 @php
     $isActive = fn (string ...$patterns) => request()->routeIs(...$patterns) ? 'active' : '';
-    $pendingBookings = auth()->user()->can('reservations.view') ? \App\Models\BookingRequest::query()->pending()->count() : 0;
+    // Online booking requests come from the website: none without it (config/modules.php).
+    $hasWebsite = \App\Support\Modules::website();
+    $pendingBookings = $hasWebsite && auth()->user()->can('reservations.view') ? \App\Models\BookingRequest::query()->pending()->count() : 0;
     $canConfigure = auth()->user()->canAny(['rooms.manage', 'settings.manage', 'users.manage', 'roles.manage', 'activity.view', 'catalog.manage']);
     // The manager's « Plus » menu is long: on phones it drops the desk screens (client request,
     // 2026-10-17) — they stay on wider screens and by their address; the Réception keeps them.
@@ -70,9 +72,11 @@
         @can('planning.view')
             <li><a class="dropdown-item" href="{{ route('admin.planning.index') }}"><i class="far fa-calendar-week"></i> Planning</a></li>
         @endcan
-        @can('reservations.view')
-            <li><a class="dropdown-item" href="{{ route('admin.booking-requests.index') }}"><i class="far fa-globe"></i> Demandes en ligne @if ($pendingBookings)<span class="badge bg-warning text-dark">{{ $pendingBookings }}</span>@endif</a></li>
-        @endcan
+        @if ($hasWebsite)
+            @can('reservations.view')
+                <li><a class="dropdown-item" href="{{ route('admin.booking-requests.index') }}"><i class="far fa-globe"></i> Demandes en ligne @if ($pendingBookings)<span class="badge bg-warning text-dark">{{ $pendingBookings }}</span>@endif</a></li>
+            @endcan
+        @endif
         @can('invoices.view')
             <li class="{{ $deskOnWideScreens }}"><a class="dropdown-item" href="{{ route('admin.invoices.index') }}"><i class="far fa-file-invoice-dollar"></i> Factures</a></li>
             <li class="{{ $deskOnWideScreens }}"><a class="dropdown-item" href="{{ route('admin.front-desk.collect') }}"><i class="far fa-coins"></i> À encaisser</a></li>

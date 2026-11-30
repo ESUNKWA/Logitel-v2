@@ -55,6 +55,7 @@ use App\Http\Middleware\EnsureDutyTaken;
 use App\Http\Middleware\EnsureOrdersEnabled;
 use App\Http\Middleware\EnsureServiceOffered;
 use App\Http\Middleware\EnsureStaffAccountIsUsable;
+use App\Http\Middleware\EnsureWebsiteEnabled;
 use App\Http\Middleware\NormalizeMoneyInputs;
 use Illuminate\Support\Facades\Route;
 
@@ -227,22 +228,26 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
         Route::resource('users', UserController::class)->except(['show', 'destroy'])->middleware('can:users.manage');
         Route::resource('roles', RoleController::class)->except(['show'])->middleware('can:roles.manage');
 
-        // Online booking requests from the website (« Réserver »).
-        Route::get('/demandes-reservation', [BookingRequestController::class, 'index'])->middleware('can:reservations.view')->name('booking-requests.index');
-        Route::post('/demandes-reservation/{bookingRequest}/refuser', [BookingRequestController::class, 'refuse'])->middleware('can:reservations.manage')->name('booking-requests.refuse');
+        // The website's side of the application — a module sold separately (config/modules.php):
+        // without it these pages are not found (EnsureWebsiteEnabled).
+        Route::middleware(EnsureWebsiteEnabled::class)->group(function () {
+            // Online booking requests from the website (« Réserver »).
+            Route::get('/demandes-reservation', [BookingRequestController::class, 'index'])->middleware('can:reservations.view')->name('booking-requests.index');
+            Route::post('/demandes-reservation/{bookingRequest}/refuser', [BookingRequestController::class, 'refuse'])->middleware('can:reservations.manage')->name('booking-requests.refuse');
 
-        // « Site web »: content of the public website managed from here.
-        Route::get('/site/statistiques', [SiteStatsController::class, 'index'])->middleware('can:site.stats')->name('site.stats');
-        Route::get('/site/accueil', [HomeContentController::class, 'edit'])->middleware('can:site.manage')->name('site.home.edit');
-        Route::put('/site/accueil', [HomeContentController::class, 'update'])->middleware('can:site.manage')->name('site.home.update');
-        Route::get('/site/galerie', [GalleryController::class, 'index'])->middleware('can:site.manage')->name('site.gallery.index');
-        Route::post('/site/galerie', [GalleryController::class, 'store'])->middleware('can:site.manage')->name('site.gallery.store');
-        Route::put('/site/galerie', [GalleryController::class, 'update'])->middleware('can:site.manage')->name('site.gallery.update');
-        Route::delete('/site/galerie/{photo}', [GalleryController::class, 'destroy'])->middleware('can:site.manage')->name('site.gallery.destroy');
-        Route::resource('site/evenements', EventController::class)->except(['show'])->middleware('can:site.manage')
-            ->names('site.events')->parameters(['evenements' => 'event']);
-        Route::resource('site/services', ServiceController::class)->except(['show'])->middleware('can:site.manage')
-            ->names('site.services')->parameters(['services' => 'service']);
+            // « Site web »: content of the public website managed from here.
+            Route::get('/site/statistiques', [SiteStatsController::class, 'index'])->middleware('can:site.stats')->name('site.stats');
+            Route::get('/site/accueil', [HomeContentController::class, 'edit'])->middleware('can:site.manage')->name('site.home.edit');
+            Route::put('/site/accueil', [HomeContentController::class, 'update'])->middleware('can:site.manage')->name('site.home.update');
+            Route::get('/site/galerie', [GalleryController::class, 'index'])->middleware('can:site.manage')->name('site.gallery.index');
+            Route::post('/site/galerie', [GalleryController::class, 'store'])->middleware('can:site.manage')->name('site.gallery.store');
+            Route::put('/site/galerie', [GalleryController::class, 'update'])->middleware('can:site.manage')->name('site.gallery.update');
+            Route::delete('/site/galerie/{photo}', [GalleryController::class, 'destroy'])->middleware('can:site.manage')->name('site.gallery.destroy');
+            Route::resource('site/evenements', EventController::class)->except(['show'])->middleware('can:site.manage')
+                ->names('site.events')->parameters(['evenements' => 'event']);
+            Route::resource('site/services', ServiceController::class)->except(['show'])->middleware('can:site.manage')
+                ->names('site.services')->parameters(['services' => 'service']);
+        });
 
         Route::get('/hotel', [HotelInfoController::class, 'edit'])->middleware('can:settings.manage')->name('hotel.edit');
         Route::put('/hotel', [HotelInfoController::class, 'update'])->middleware('can:settings.manage')->name('hotel.update');

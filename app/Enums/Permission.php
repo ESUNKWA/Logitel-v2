@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Support\Modules;
+
 /**
  * Every permission the back-office checks. Permissions live in code (each one guards a
  * concrete route/action), roles live in the database and pick from this list.
@@ -126,6 +128,23 @@ enum Permission: string
     }
 
     /**
+     * Permissions of the website module (config/modules.php): without it they grant nothing and
+     * aren't offered in the role form — but a role keeps them, for the day the site is taken.
+     */
+    public function requiresWebsite(): bool
+    {
+        return in_array($this, [self::SiteManage, self::SiteStats], true);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function websiteValues(): array
+    {
+        return array_values(array_map(fn (self $p) => $p->value, array_filter(self::cases(), fn (self $p) => $p->requiresWebsite())));
+    }
+
+    /**
      * @return array<string, list<self>>
      */
     public static function grouped(): array
@@ -133,7 +152,7 @@ enum Permission: string
         $groups = [];
 
         foreach (self::cases() as $permission) {
-            if ($permission->isSystemOnly()) {
+            if ($permission->isSystemOnly() || ($permission->requiresWebsite() && ! Modules::website())) {
                 continue;
             }
             $groups[$permission->getGroup()][] = $permission;

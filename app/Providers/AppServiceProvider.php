@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Models\User;
 use App\Support\HotelInfo;
 use App\Support\HotelSettings;
+use App\Support\Modules;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
@@ -40,11 +41,14 @@ class AppServiceProvider extends ServiceProvider
         Blade::anonymousComponentPath(resource_path('views/site/components'), 'site');
         Blade::anonymousComponentPath(resource_path('views/admin/components'), 'admin');
 
-        // Deny by default: an ability only passes if the user's role explicitly grants it.
+        // Deny by default: an ability only passes if the user's role explicitly grants it — and,
+        // for the website's permissions, if this installation has the website (config/modules.php).
         foreach (Permission::cases() as $permission) {
-            Gate::define($permission->value, fn (User $user) => $permission->isSystemOnly()
-                ? $user->is_active && $user->role?->is_system === true
-                : $user->hasPermission($permission));
+            Gate::define($permission->value, fn (User $user) => match (true) {
+                $permission->requiresWebsite() && ! Modules::website() => false,
+                $permission->isSystemOnly() => $user->is_active && $user->role?->is_system === true,
+                default => $user->hasPermission($permission),
+            });
         }
 
         // Pages shared by two permissions (V2): requesting or validating expenses.

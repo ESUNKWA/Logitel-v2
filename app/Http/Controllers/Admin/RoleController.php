@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RoleRequest;
 use App\Models\Role;
+use App\Support\Modules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,12 @@ class RoleController extends Controller
     {
         DB::transaction(function () use ($request, $role) {
             $role->update($request->safe()->only(['name', 'description']));
-            $role->syncPermissions($request->validated('permissions', []));
+            $permissions = $request->validated('permissions', []);
+            if (! Modules::website()) {
+                // Not shown without the website module: kept as they were, not silently dropped.
+                $permissions = array_values(array_unique([...$permissions, ...array_intersect($role->permissionValues(), Permission::websiteValues())]));
+            }
+            $role->syncPermissions($permissions);
         });
 
         return redirect()

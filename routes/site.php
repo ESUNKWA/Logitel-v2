@@ -7,7 +7,9 @@ use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\RoomController;
 use App\Http\Controllers\Site\ServiceController;
 use App\Http\Controllers\Site\StayRequestController;
+use App\Http\Middleware\EnsureWebsiteEnabled;
 use App\Http\Middleware\RecordSiteVisit;
+use App\Support\Modules;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -16,8 +18,18 @@ use Illuminate\Support\Facades\Route;
  * The site only reads what the application publishes; the guests' room request (/demande) is
  * the one place it writes.
  */
+// The website is a module sold separately (offer « Gestion + Site », config/modules.php): without
+// it, its pages answer 404 and "/" opens the application (EnsureWebsiteEnabled). One exception:
+// the application alone on its own sub-domain (ADMIN_DOMAIN without SITE_DOMAIN) — those pages,
+// open to every host, would shadow its root, so they aren't registered at all.
+$websitePages = Modules::website() || config('routing.site_domain') || ! config('routing.admin_domain');
+
 // Every public page is counted (anonymously) for « Site web → Statistiques ».
-Route::domain(config('routing.site_domain'))->middleware(RecordSiteVisit::class)->group(function () {
+Route::domain(config('routing.site_domain'))->middleware([EnsureWebsiteEnabled::class, RecordSiteVisit::class])->group(function () use ($websitePages) {
+    if (! $websitePages) {
+        return;
+    }
+
     Route::get('/', [HomeController::class, 'index'])->name('home');
 
     // Rooms published from the application (presentation, photos, rates).
@@ -34,7 +46,11 @@ Route::domain(config('routing.site_domain'))->middleware(RecordSiteVisit::class)
     Route::get('/reservation', [BookingRequestController::class, 'create'])->name('booking.create');
     Route::post('/reservation', [BookingRequestController::class, 'store'])->middleware('throttle:10,10')->name('booking.store');
     Route::get('/reservation/suivi/{bookingRequest}', [BookingRequestController::class, 'show'])->middleware('signed')->name('booking.show');
+});
 
+// The guests' room request belongs to the application (reception work), not to the website: it
+// stays with the offer « Gestion » alone.
+Route::domain(config('routing.site_domain'))->middleware(RecordSiteVisit::class)->group(function () {
     // Guest's room request from their phone on arrival (QR code in the lobby only — never linked from the site): pick a free room,
     // send the request; the réception validates it and cashes in the application.
     Route::get('/demande', [StayRequestController::class, 'index'])->name('stay-request.index');
