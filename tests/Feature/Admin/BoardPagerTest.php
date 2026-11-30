@@ -25,7 +25,7 @@ class BoardPagerTest extends TestCase
         $this->assertSame(12, preg_match_all('/data-assign-room\s/', $page));
 
         $js = file_get_contents(public_path('app/js/admin.js'));
-        $this->assertStringContainsString("var perPage = 5;", $js);
+        $this->assertStringContainsString('var perPage = 5;', $js);
         $this->assertStringContainsString("window.matchMedia('(max-width: 860px)')", $js);
 
         $css = file_get_contents(public_path('app/css/admin.css'));

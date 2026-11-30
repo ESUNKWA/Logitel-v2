@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\Department;
+use App\Models\OrderTab;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Configuration → Hôtel: identity and contact details. Field names are the setting keys
@@ -38,15 +40,15 @@ class HotelInfoRequest extends FormRequest
     public function after(): array
     {
         return [
-            function (\Illuminate\Validation\Validator $validator) {
+            function (Validator $validator) {
                 $services = (array) $this->input('services', []);
                 $withFood = in_array(Department::Restauration->value, $services, true) || in_array(Department::Bar->value, $services, true);
                 $wanted = $this->boolean('orders') && $withFood;
                 if ($this->boolean('orders') && ! $withFood) {
                     $validator->errors()->add('orders', 'La prise de commandes demande la restauration ou le bar : cochez au moins l\'un des deux.');
                 }
-                $open = \App\Models\OrderTab::query()->open()->count();
-                if (! $wanted && $open > 0 && \App\Models\OrderTab::enabled()) {
+                $open = OrderTab::query()->open()->count();
+                if (! $wanted && $open > 0 && OrderTab::enabled()) {
                     $validator->errors()->add('orders', $open.' note'.($open > 1 ? 's sont encore ouvertes' : ' est encore ouverte').' dans « Commandes » : fermez-'.($open > 1 ? 'les' : 'la').' avant de désactiver la prise de commandes.');
                 }
             },

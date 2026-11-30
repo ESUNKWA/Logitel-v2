@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Department;
 use App\Models\Concerns\Audited;
 use App\Support\Audit;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -43,7 +44,7 @@ class CatalogItem extends Model
     }
 
     /** On the menu of `$day` (a business day): always, unless the restaurant serves it on some days only. */
-    public function servedOn(\Carbon\CarbonInterface $day): bool
+    public function servedOn(CarbonInterface $day): bool
     {
         $days = $this->servedDays();
 

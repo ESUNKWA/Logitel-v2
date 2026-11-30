@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\OrderTabPaymentRequest;
 use App\Models\CatalogItem;
 use App\Models\OrderTab;
 use App\Models\Reservation;
+use App\Models\Sale;
 use App\Models\TabOrder;
 use App\Support\BusinessDay;
 use Illuminate\Http\RedirectResponse;
@@ -94,7 +95,7 @@ class OrderTabController extends Controller
 
     public function addOrder(Request $request, OrderTab $tab): RedirectResponse
     {
-        $data = $request->validate(['items' => ['required', 'array'], 'items.*' => ['nullable', 'integer', 'min:0', 'max:'.\App\Models\Sale::MAX_QUANTITY]]);
+        $data = $request->validate(['items' => ['required', 'array'], 'items.*' => ['nullable', 'integer', 'min:0', 'max:'.Sale::MAX_QUANTITY]]);
         $order = $tab->addOrder($data['items']);
 
         return redirect()->route('admin.orders.show', $tab)

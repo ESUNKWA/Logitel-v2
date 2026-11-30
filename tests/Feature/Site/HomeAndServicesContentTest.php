@@ -4,6 +4,7 @@ namespace Tests\Feature\Site;
 
 use App\Models\Service;
 use App\Models\SiteContent;
+use App\Support\HotelInfo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,7 +19,7 @@ class HomeAndServicesContentTest extends TestCase
     {
         // No title entered: the banner shows the hotel's name (no « Bienvenue à », no sample text).
         $this->get('/')->assertOk()
-            ->assertSee('<h1 data-aos="fade-left" data-aos-duration="2500">'.e(app(\App\Support\HotelInfo::class)->name()).'</h1>', false)
+            ->assertSee('<h1 data-aos="fade-left" data-aos-duration="2500">'.e(app(HotelInfo::class)->name()).'</h1>', false)
             ->assertDontSee('Bienvenue à')
             ->assertSee('Une question sur nos chambres ?')
             ->assertDontSee('Notre hôtel & resort de luxe', false)

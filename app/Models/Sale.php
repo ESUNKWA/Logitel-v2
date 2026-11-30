@@ -7,6 +7,7 @@ use App\Enums\ReservationStatus;
 use App\Models\Concerns\Audited;
 use App\Models\Concerns\RecordsCreator;
 use App\Support\Audit;
+use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -140,7 +141,7 @@ class Sale extends Model
      */
     public function scopeSearch(Builder $query, string $text): Builder
     {
-        foreach (\App\Support\TextSearch::words($text) as $word) {
+        foreach (TextSearch::words($text) as $word) {
             $like = $word['like'];
             $query->where(fn (Builder $w) => $w
                 ->whereRaw('lower(sales.label) like ?', [$like])

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Department;
 use App\Models\Concerns\Audited;
 use App\Models\Concerns\RecordsCreator;
+use App\Support\TextSearch;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -121,7 +122,7 @@ class VenueBooking extends Model
      */
     public function scopeSearch(Builder $query, string $text): Builder
     {
-        foreach (\App\Support\TextSearch::words($text) as $word) {
+        foreach (TextSearch::words($text) as $word) {
             $like = $word['like'];
             $digits = $word['digits'];
             $query->where(function (Builder $w) use ($like, $digits) {
@@ -131,7 +132,7 @@ class VenueBooking extends Model
                     ->orWhereHas('venue', fn (Builder $v) => $v->whereRaw('lower(name) like ?', [$like]))
                     ->orWhereHas('sale.invoice', fn (Builder $i) => $i->whereRaw('lower(number) like ?', [$like]));
                 if (strlen($digits) >= 3) {
-                    $w->orWhereRaw(\App\Support\TextSearch::phoneColumn('client_phone').' like ?', ['%'.$digits.'%']);
+                    $w->orWhereRaw(TextSearch::phoneColumn('client_phone').' like ?', ['%'.$digits.'%']);
                 }
             });
         }

@@ -76,7 +76,7 @@ class OrderTab extends Model
 
     /**
      * @return array{total: float, paid: float, remaining: float, charged: float, toServe: int}
-     *         remaining = still to cash at the table (what is charged to the room is settled with the stay)
+     *                                                                                          remaining = still to cash at the table (what is charged to the room is settled with the stay)
      */
     public function figures(): array
     {

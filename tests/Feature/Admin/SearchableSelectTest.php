@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 /**
@@ -66,7 +67,7 @@ class SearchableSelectTest extends TestCase
 
     public function test_only_the_catalogue_category_allows_new_values(): void
     {
-        $views = collect(\Illuminate\Support\Facades\File::allFiles(resource_path('views')))
+        $views = collect(File::allFiles(resource_path('views')))
             ->filter(fn ($file) => str_contains($file->getContents(), 'data-allow-create'))
             ->map(fn ($file) => str_replace(resource_path('views').DIRECTORY_SEPARATOR, '', $file->getPathname()))
             ->values()->all();

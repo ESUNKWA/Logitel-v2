@@ -1,0 +1,349 @@
+# Logitel (Ekwatech HMS) — GitLab CI/CD (DevSecOps)
+#
+#   lint       → style du code (Pint), failles connues des dépendances (composer audit)
+#   security   → secrets (Gitleaks), SAST (Semgrep), paquets et Dockerfile (Trivy)
+#   test       → toute la suite PHPUnit, sur PHP 8.2 comme la production
+#   build      → image Docker (cible « prod ») poussée sur Harbor, taguée au commit      [main]
+#   scan       → failles de l'image (Trivy)                                               [main]
+#   dast       → OWASP ZAP sur l'image lancée dans la pipeline (PostgreSQL jetable)       [main]
+#   release    → l'image validée est promue « latest » sur Harbor                         [main]
+#   deploy     → production via Coolify, après validation manuelle (un clic)              [main]
+#
+# Outils open source appelés directement : la chaîne fonctionne avec GitLab Free comme Ultimate
+# (les modèles « Dependency Scanning » et « DAST » de GitLab demandent Ultimate). Les résultats
+# sont dans l'onglet « Tests » de la pipeline (JUnit) et dans les artefacts de chaque job.
+#
+# Prérequis
+#   - Runner Docker avec « privileged = true » (config.toml) pour construire l'image (docker:dind).
+#   - Harbor : un projet (ex. « ekwatech ») et un compte robot avec droit de push / pull.
+#   - Coolify : application de type « Docker Image » qui tire HARBOR_HOST/HARBOR_PROJECT/logitel:latest
+#     (identifiants Harbor ajoutés au serveur), « Auto Deploy » désactivé.
+#
+# Variables (Settings → CI/CD → Variables), toutes « Protected », les secrets « Masked and hidden » :
+#   HARBOR_HOST         ex. harbor.example.com (sans https://)
+#   HARBOR_PROJECT      ex. ekwatech
+#   HARBOR_USERNAME     compte robot, ex. robot$ekwatech+gitlab
+#   HARBOR_PASSWORD     son jeton                                                  (secret)
+#   DOCKER_AUTH_CONFIG  pour que le runner tire l'image Harbor comme service du DAST :
+#                       {"auths":{"harbor.example.com":{"auth":"<base64 de utilisateur:jeton>"}}}  (secret)
+#   DAST_APP_KEY        clé Laravel de l'environnement jetable du DAST
+#                       (« php artisan key:generate --show », jamais celle de la production)        (secret)
+#   COOLIFY_URL, COOLIFY_TOKEN (secret), COOLIFY_APP_UUID, PRODUCTION_URL
+
+workflow:
+  rules:
+    # Une seule pipeline par changement : celle de la merge request quand il y en a une.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+stages:
+  - lint
+  - security
+  - test
+  - build
+  - scan
+  - dast
+  - release
+  - deploy
+
+default:
+  # Un nouveau push annule les jobs encore en cours de la pipeline précédente (sauf release/deploy).
+  interruptible: true
+
+variables:
+  COMPOSER_NO_INTERACTION: "1"
+  COMPOSER_CACHE_DIR: "$CI_PROJECT_DIR/.composer-cache"
+  IMAGE_NAME: "$HARBOR_HOST/$HARBOR_PROJECT/logitel"
+  IMAGE_CANDIDATE: "$HARBOR_HOST/$HARBOR_PROJECT/logitel:$CI_COMMIT_SHORT_SHA"
+  TRIVY_VERSION: "0.58.1"
+
+# Jobs réservés à main : l'image, ses contrôles, sa promotion (les identifiants Harbor sont protégés).
+.on-main:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ------------------------------------------------------------------------------------------ lint
+
+pint:
+  stage: lint
+  image: composer:2
+  cache:
+    key:
+      prefix: pint
+      files: [composer.lock]
+    paths: [vendor/, .composer-cache/]
+  script:
+    # Pint n'a pas besoin des extensions PHP de l'application.
+    - composer install --prefer-dist --no-progress --no-scripts --ignore-platform-reqs
+    - vendor/bin/pint --test
+
+audit:
+  stage: lint
+  image: composer:2
+  script:
+    # Bloquant : toute faille connue, et tout paquet abandonné parmi ce qui part en production.
+    - composer audit --locked --no-dev --no-interaction
+    # Bloquant sur les failles des outils de développement ; leurs paquets abandonnés (tirés par
+    # laravel-lang, absents de l'image de production) sont seulement signalés.
+    - composer audit --locked --abandoned=report --no-interaction
+  # Une faille signalée ici se corrige en général par « composer update » (versions mineures),
+  # puis les tests : voir la mise à jour du 2026-11-29 (Laravel 12.74, Symfony 7.4.25).
+
+# -------------------------------------------------------------------------------------- security
+
+secrets:
+  stage: security
+  image:
+    name: zricethezav/gitleaks:v8.21.2
+    entrypoint: [""]
+  needs: []
+  script:
+    # Le code tel qu'il est (fichiers suivis par Git ; .env et vendor/ n'y sont pas).
+    # Faux positif ? ajoutez son empreinte dans .gitleaksignore (affichée dans le rapport).
+    - gitleaks dir . --no-banner --redact --verbose --report-format json --report-path gitleaks-report.json
+  artifacts:
+    when: always
+    paths: [gitleaks-report.json]
+    expire_in: 1 month
+
+sast:
+  stage: security
+  image: semgrep/semgrep:1.97.0
+  needs: []
+  variables:
+    SEMGREP_SEND_METRICS: "off"
+  script:
+    # Règles PHP, audit de sécurité, failles web courantes (OWASP Top 10), secrets dans le code.
+    # Rapport et blocage limités aux constats de niveau ERROR (les WARNING feraient trop de bruit
+    # au départ : retirez « --severity ERROR » pour tout voir).
+    - >
+      semgrep scan --config p/php --config p/security-audit --config p/owasp-top-ten --config p/secrets
+      --exclude vendor --exclude node_modules --exclude storage --exclude public/vendor --exclude 'public/site/**/plugins'
+      --severity ERROR --error
+      --junit-xml-output semgrep-junit.xml --gitlab-sast-output gl-sast-report.json
+  artifacts:
+    when: always
+    reports:
+      junit: semgrep-junit.xml
+      sast: gl-sast-report.json
+    expire_in: 1 month
+
+dependencies:
+  stage: security
+  image:
+    name: aquasec/trivy:$TRIVY_VERSION
+    entrypoint: [""]
+  needs: []
+  variables:
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    key: trivy-db
+    paths: [.trivycache/]
+  script:
+    # Paquets Composer (composer.lock) : bloque sur les failles HIGH / CRITICAL ayant un correctif.
+    - trivy fs --scanners vuln --pkg-types library --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --format template --template "@/contrib/junit.tpl" --output trivy-deps-junit.xml composer.lock
+    # Dockerfile et compose : mauvaises configurations HIGH / CRITICAL (utilisateur root, secrets…).
+    - trivy config --severity HIGH,CRITICAL --exit-code 1 --format template --template "@/contrib/junit.tpl" --output trivy-config-junit.xml .
+  artifacts:
+    when: always
+    reports:
+      junit: [trivy-deps-junit.xml, trivy-config-junit.xml]
+    expire_in: 1 month
+
+# ------------------------------------------------------------------------------------------ test
+
+tests:
+  stage: test
+  image: php:8.2-cli
+  needs: []
+  cache:
+    key:
+      prefix: tests-php82
+      files: [composer.lock]
+    paths: [vendor/, .composer-cache/]
+  before_script:
+    # Extensions de l'application (comme le Dockerfile) : calculs d'argent (bcmath), dates et
+    # nombres (intl), photos (gd, exif), archives (zip). pdo_sqlite est déjà là pour les tests.
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends git unzip libicu-dev libzip-dev libpng-dev libjpeg-dev libfreetype6-dev > /dev/null
+    - docker-php-ext-configure gd --with-freetype --with-jpeg > /dev/null
+    - docker-php-ext-install -j"$(nproc)" bcmath intl gd exif zip > /dev/null
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer --quiet
+    - composer install --prefer-dist --no-progress
+    # Les tests tournent sur SQLite en mémoire (phpunit.xml) : seule une clé d'application est
+    # nécessaire, générée ici pour le test — jamais celle de la production.
+    - cp .env.example .env
+    - php artisan key:generate --ansi
+  script:
+    - php artisan test --log-junit junit.xml
+  artifacts:
+    when: always
+    reports:
+      junit: junit.xml
+    expire_in: 1 week
+
+# ----------------------------------------------------------------------------------------- build
+
+build:image:
+  stage: build
+  extends: .on-main
+  image: docker:27
+  services:
+    - name: docker:27-dind
+      alias: docker
+  needs: [pint, audit, secrets, sast, dependencies, tests]
+  variables:
+    # dind dans le réseau isolé du job (sans TLS) : le plus simple sur un runner privilégié.
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_BUILDKIT: "1"
+  before_script:
+    - echo "$HARBOR_PASSWORD" | docker login "$HARBOR_HOST" --username "$HARBOR_USERNAME" --password-stdin
+  script:
+    # Couches reprises de la dernière image publiée (plus rapide), image taguée au commit :
+    # elle ne devient « latest » qu'après le scan et le DAST (job release).
+    - docker pull "$IMAGE_NAME:latest" || true
+    - >
+      docker build --target prod --pull
+      --cache-from "$IMAGE_NAME:latest" --build-arg BUILDKIT_INLINE_CACHE=1
+      --label org.opencontainers.image.revision="$CI_COMMIT_SHA"
+      --label org.opencontainers.image.source="$CI_PROJECT_URL"
+      --label org.opencontainers.image.created="$CI_PIPELINE_CREATED_AT"
+      --tag "$IMAGE_CANDIDATE" .
+    - docker push "$IMAGE_CANDIDATE"
+  after_script:
+    - docker logout "$HARBOR_HOST" || true
+
+# ------------------------------------------------------------------------------------------ scan
+
+scan:image:
+  stage: scan
+  extends: .on-main
+  image:
+    name: aquasec/trivy:$TRIVY_VERSION
+    entrypoint: [""]
+  needs: [build:image]
+  variables:
+    TRIVY_USERNAME: "$HARBOR_USERNAME"
+    TRIVY_PASSWORD: "$HARBOR_PASSWORD"
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    key: trivy-db
+    paths: [.trivycache/]
+  script:
+    # Rapport complet (HIGH et CRITICAL) dans les artefacts, puis blocage sur les CRITICAL qui ont
+    # un correctif : l'image de base Debian porte souvent des HIGH sans correctif disponible.
+    - trivy image --severity HIGH,CRITICAL --format template --template "@/contrib/junit.tpl" --output trivy-image-junit.xml "$IMAGE_CANDIDATE"
+    - trivy image --severity HIGH,CRITICAL --format table "$IMAGE_CANDIDATE"
+    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE_CANDIDATE"
+  artifacts:
+    when: always
+    reports:
+      junit: trivy-image-junit.xml
+    expire_in: 1 month
+
+# ------------------------------------------------------------------------------------------ dast
+
+dast:
+  stage: dast
+  extends: .on-main
+  image:
+    name: ghcr.io/zaproxy/zaproxy:2.15.0
+    entrypoint: [""]
+  needs: [build:image]
+  variables:
+    # Les services se joignent par leur alias (l'application atteint « postgres »).
+    FF_NETWORK_PER_BUILD: "true"
+    # Environnement jetable : base vide, compte gérant aléatoire (jamais la production).
+    POSTGRES_DB: logitel_dast
+    POSTGRES_USER: logitel
+    POSTGRES_PASSWORD: "dast-$CI_PIPELINE_ID"   # base jetable de ce seul job
+    DB_HOST: postgres
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: "$DAST_APP_KEY"
+    APP_URL: "http://app"
+    SERVER_NAME: ":80"
+    LOG_CHANNEL: stderr
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+    - name: $HARBOR_HOST/$HARBOR_PROJECT/logitel:$CI_COMMIT_SHORT_SHA
+      alias: app
+  script:
+    # Attendre que l'application ait migré et réponde (3 minutes au plus).
+    - |
+      python3 - <<'PY'
+      import sys, time, urllib.request
+      for _ in range(90):
+          try:
+              if urllib.request.urlopen("http://app/admin/login", timeout=5).status == 200:
+                  print("Application prête."); sys.exit(0)
+          except Exception:
+              pass
+          time.sleep(2)
+      print("L'application ne répond pas : voir les journaux du service app."); sys.exit(1)
+      PY
+    # Scan passif (baseline) du site public et de la page de connexion : en-têtes de sécurité,
+    # cookies, fuites d'information… Rapports HTML / JSON dans les artefacts, à relire. Par défaut
+    # les règles ZAP sont en avertissement : pour bloquer sur une règle, ajoutez un fichier de règles
+    # (zap-baseline.py -c) qui la passe en FAIL.
+    - mkdir -p /zap/wrk
+    - zap-baseline.py -t http://app/ -r zap-site.html -J zap-site.json -I || true
+    - zap-baseline.py -t http://app/admin/login -r zap-admin.html -J zap-admin.json -I
+    - cp /zap/wrk/zap-*.html /zap/wrk/zap-*.json "$CI_PROJECT_DIR/" || true
+  artifacts:
+    when: always
+    paths: [zap-site.html, zap-site.json, zap-admin.html, zap-admin.json]
+    expire_in: 1 month
+
+# --------------------------------------------------------------------------------------- release
+
+release:image:
+  stage: release
+  extends: .on-main
+  image:
+    name: gcr.io/go-containerregistry/crane:debug
+    entrypoint: [""]
+  needs: [scan:image, dast]
+  interruptible: false
+  script:
+    # L'image testée, scannée et passée au DAST devient « latest » (sans la reconstruire).
+    - crane auth login "$HARBOR_HOST" --username "$HARBOR_USERNAME" --password "$HARBOR_PASSWORD"
+    - crane tag "$IMAGE_CANDIDATE" latest
+    - echo "Publiée : $IMAGE_NAME:latest (= $CI_COMMIT_SHORT_SHA)"
+
+# ---------------------------------------------------------------------------------------- deploy
+
+deploy:production:
+  stage: deploy
+  image:
+    name: curlimages/curl:8.11.1
+    entrypoint: [""]   # its entrypoint is « curl »: emptied so GitLab can run the script
+  needs: [release:image]
+  rules:
+    # Seulement sur main, quand tout est vert, après un clic sur « Play » dans la pipeline.
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+  environment:
+    name: production
+    url: $PRODUCTION_URL
+  resource_group: production   # jamais deux déploiements en même temps
+  interruptible: false
+  script:
+    - |
+      if [ -z "$COOLIFY_URL" ] || [ -z "$COOLIFY_TOKEN" ] || [ -z "$COOLIFY_APP_UUID" ]; then
+        echo "Variables manquantes : COOLIFY_URL, COOLIFY_TOKEN et COOLIFY_APP_UUID (Settings → CI/CD → Variables, « Protected »)."
+        exit 1
+      fi
+    - echo "Déploiement de $IMAGE_NAME:latest (${CI_COMMIT_SHORT_SHA}) sur la production via Coolify…"
+    # Coolify tire l'image « latest » de Harbor et redémarre le conteneur.
+    - >
+      curl --fail-with-body --silent --show-error --max-time 60
+      --header "Authorization: Bearer ${COOLIFY_TOKEN}"
+      "${COOLIFY_URL}/api/v1/deploy?uuid=${COOLIFY_APP_UUID}&force=false"
+    - echo "Déploiement demandé. Suivez-le dans Coolify ; les migrations s'appliquent au démarrage du conteneur."
