@@ -43,6 +43,7 @@ class SiteHomeRequest extends FormRequest
             'hero_title' => 'titre de la bannière', 'hero_text' => 'texte de la bannière',
             'hero_photo_1' => 'photo de gauche', 'hero_photo_2' => 'photo de droite', 'hero_background' => 'image de fond',
             'about_title' => 'titre « À propos »', 'about_text' => 'texte « À propos »', 'about_photo_1' => 'photo principale', 'about_photo_2' => 'seconde photo',
+            'rooms_background' => 'image de fond « Nos chambres »', 'contact_background' => 'image du bloc « Contact »',
         ];
     }
 }

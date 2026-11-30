@@ -7,7 +7,7 @@
 
 {{-- Texts and photos: « Site web → Accueil » in the application (SiteContent). --}}
 <section class="luxivo-hero">
-    <div class="luxivo-hero_one p-r z-1 bg_cover {{ $capsules ? 'has-video' : '' }}" data-src="{{ \App\Models\SiteContent::photoUrl('hero_background') ?? asset('site/images/stock/ch1.jpeg') }}">
+    <div class="luxivo-hero_one p-r z-1 bg_cover {{ $capsules ? 'has-video' : '' }}" data-src="{{ \App\Models\SiteContent::backgroundUrl('hero_background') }}">
         @if ($capsules)
             @include('site.partials.hero-video')
         @endif
@@ -164,7 +164,9 @@
 
 @if ($rooms->isNotEmpty())
 <section class="luxivo-room_one p-r z-1 pt-120 pb-120">
-    <div class="room-bg" data-src="{{ asset('site/images/stock/piscine.jpeg') }}"></div>
+    @if ($roomsBackground = \App\Models\SiteContent::backgroundUrl('rooms_background'))
+        <div class="room-bg" data-src="{{ $roomsBackground }}"></div>
+    @endif
     <div class="container">
         <div class="row align-items-end">
             <div class="col-xl-6 col-lg-8">
@@ -269,7 +271,7 @@
 
 
 <section class="luxivo-contact_one pt-60 pb-60">
-    <div class="contact-bg-left bg_cover" data-src="{{ asset('site/images/stock/bg1.png') }}" data-aos="fade-up" data-aos-duration="800">
+    <div class="contact-bg-left bg_cover" @if ($contactBackground = \App\Models\SiteContent::backgroundUrl('contact_background')) data-src="{{ $contactBackground }}" @endif data-aos="fade-up" data-aos-duration="800">
         <div class="luxivo-info-box">
             <div class="content">
                 <span class="line d-block mb-10"><img src="{{ asset('site/images/home-one/contact/d-line.png') }}" alt="ligne"></span>

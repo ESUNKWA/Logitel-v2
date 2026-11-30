@@ -34,7 +34,7 @@
                 </div>
                 <div class="col-md-4">@include('admin.site._photo-field', ['name' => 'hero_photo_1', 'label' => 'Photo de gauche (paysage)', 'url' => $photo('hero_photo_1')])</div>
                 <div class="col-md-4">@include('admin.site._photo-field', ['name' => 'hero_photo_2', 'label' => 'Photo de droite (portrait)', 'url' => $photo('hero_photo_2')])</div>
-                <div class="col-md-4">@include('admin.site._photo-field', ['name' => 'hero_background', 'label' => 'Image de fond (assombrie)', 'url' => $photo('hero_background'), 'hint' => 'JPG, PNG ou WebP, 2 Mo max. Vide : fond sombre par défaut.'])</div>
+                <div class="col-md-4">@include('admin.site._photo-field', ['name' => 'hero_background', 'label' => 'Image de fond (assombrie)', 'url' => $photo('hero_background'), 'hint' => 'JPG, PNG ou WebP, 2 Mo max.', 'empty' => 'Aucune photo : l\'image d\'origine du site est affichée.'])</div>
             </div>
         </div>
 
@@ -60,6 +60,15 @@
                 </div>
                 <div class="col-md-6">@include('admin.site._photo-field', ['name' => 'about_photo_1', 'label' => 'Photo principale', 'url' => $photo('about_photo_1')])</div>
                 <div class="col-md-6">@include('admin.site._photo-field', ['name' => 'about_photo_2', 'label' => 'Seconde photo', 'url' => $photo('about_photo_2')])</div>
+            </div>
+        </div>
+
+        {{-- Section backgrounds (client request, 2026-11-30): empty = no picture. --}}
+        <div class="admin-card">
+            <h5><i class="far fa-images me-2 text-primary"></i>Images de fond des sections</h5>
+            <div class="row g-3">
+                <div class="col-md-6">@include('admin.site._photo-field', ['name' => 'rooms_background', 'label' => 'Fond de la section « Nos chambres »', 'url' => $photo('rooms_background'), 'hint' => 'JPG, PNG ou WebP, 2 Mo max. Format paysage conseillé (ex. 1920 × 1080).'])</div>
+                <div class="col-md-6">@include('admin.site._photo-field', ['name' => 'contact_background', 'label' => 'Image du bloc « Contact » (numéro de téléphone)', 'url' => $photo('contact_background')])</div>
             </div>
         </div>
 

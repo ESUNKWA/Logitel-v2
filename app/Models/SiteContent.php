@@ -27,7 +27,16 @@ class SiteContent extends Model
     public const TESTIMONIALS = 6;
 
     /** Photo fields (paths on the public disk, uploaded under site/). */
-    public const PHOTOS = ['hero_photo_1', 'hero_photo_2', 'hero_background', 'about_photo_1', 'about_photo_2'];
+    public const PHOTOS = ['hero_photo_1', 'hero_photo_2', 'hero_background', 'about_photo_1', 'about_photo_2', 'rooms_background', 'contact_background'];
+
+    /**
+     * The banner's background keeps the theme's picture when empty (path under public/). The other
+     * section backgrounds (« Nos chambres », « Contact ») show nothing when empty (client request,
+     * 2026-11-30: no sample picture left on the site).
+     */
+    public const BACKGROUND_DEFAULTS = [
+        'hero_background' => 'site/images/stock/ch1.jpeg',
+    ];
 
     /** Container key of the per-request copy (the container is fresh for each request and test). */
     private const CACHE = 'site.contents';
@@ -79,6 +88,12 @@ class SiteContent extends Model
         $path = self::get($key);
 
         return $path !== '' ? asset('storage/'.$path) : null;
+    }
+
+    /** A section background: the uploaded photo, else the theme's picture if it has one, else none. */
+    public static function backgroundUrl(string $key): ?string
+    {
+        return self::photoUrl($key) ?? (isset(self::BACKGROUND_DEFAULTS[$key]) ? asset(self::BACKGROUND_DEFAULTS[$key]) : null);
     }
 
     /**

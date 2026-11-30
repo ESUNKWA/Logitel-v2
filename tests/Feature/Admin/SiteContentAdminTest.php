@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Room;
 use App\Models\Service;
 use App\Models\SiteContent;
 use App\Models\User;
@@ -62,6 +63,41 @@ class SiteContentAdminTest extends TestCase
         $this->put(route('admin.site.home.update'), ['remove_hero_background' => '1'])->assertSessionHasNoErrors();
         $this->assertSame('', SiteContent::get('hero_background'));
         Storage::disk('public')->assertMissing($second);
+    }
+
+    public function test_section_backgrounds_are_editable_and_empty_by_default(): void
+    {
+        // « Nos chambres » shows only with a published room.
+        Room::factory()->create(['is_published' => true]);
+
+        // No sample picture left on the site (client request, 2026-11-30).
+        $this->get('/')->assertOk()
+            ->assertSee('luxivo-room_one', false)
+            ->assertDontSee('class="room-bg"', false)
+            ->assertDontSee('piscine.jpeg', false)
+            ->assertDontSee('bg1.png', false);
+
+        $this->actingAs(User::factory()->create())->put(route('admin.site.home.update'), [
+            'rooms_background' => UploadedFile::fake()->image('piscine.jpg', 1920, 1080),
+            'contact_background' => UploadedFile::fake()->image('hall.jpg', 900, 700),
+        ])->assertSessionHasNoErrors();
+        $rooms = SiteContent::get('rooms_background');
+        $contact = SiteContent::get('contact_background');
+        Storage::disk('public')->assertExists($rooms);
+        Storage::disk('public')->assertExists($contact);
+
+        auth()->logout();
+        $this->get('/')->assertOk()
+            ->assertSee('class="room-bg" data-src="'.asset('storage/'.$rooms).'"', false)
+            ->assertSee('data-src="'.asset('storage/'.$contact).'"', false);
+
+        $this->actingAs(User::factory()->create())->get(route('admin.site.home.edit'))->assertOk()
+            ->assertSee('Images de fond des sections')
+            ->assertSee(asset('storage/'.$rooms), false);
+        $this->put(route('admin.site.home.update'), ['remove_rooms_background' => '1'])->assertSessionHasNoErrors();
+        Storage::disk('public')->assertMissing($rooms);
+        $this->assertNull(SiteContent::backgroundUrl('rooms_background'));
+        $this->assertSame(asset('site/images/stock/ch1.jpeg'), SiteContent::backgroundUrl('hero_background'));
     }
 
     public function test_home_inputs_are_validated(): void
