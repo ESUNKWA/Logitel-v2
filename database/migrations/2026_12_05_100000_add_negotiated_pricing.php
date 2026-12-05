@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * « Tarif négocié » (client request, 2026-12-05): a fifth formula where the réception agrees the
- * price and the departure time with the guest, with a mandatory reason. Existing files are not
+ * price and the departure time with the guest, with an optional reason. Existing files are not
  * touched (no value for the new column). The new permission is given to the Réception, like the
  * other desk work; the Gérant can take it back in Configuration → Rôles.
  */

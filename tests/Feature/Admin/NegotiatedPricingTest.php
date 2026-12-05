@@ -17,7 +17,7 @@ use Tests\TestCase;
 
 /**
  * « Tarif négocié » (client request, 2026-12-05): for some guests the réception agrees the price
- * and the departure time. A fifth formula at the assignment, with a mandatory reason, behind its
+ * and the departure time. A fifth formula at the assignment, with an optional reason, behind its
  * own permission (given to the Réception) — the four rated formulas are untouched.
  */
 class NegotiatedPricingTest extends TestCase
@@ -89,6 +89,17 @@ class NegotiatedPricingTest extends TestCase
         $this->assertFalse($this->room->fresh()->isAvailableNow());
     }
 
+    public function test_the_reason_is_optional(): void
+    {
+        $this->negotiate(['negotiated_reason' => ''])->assertSessionHasNoErrors();
+
+        $stay = Reservation::sole();
+        $this->assertNull($stay->negotiated_reason);
+        $this->assertSame('18000.00', (string) $stay->total_amount);
+        $this->get(route('admin.affectations.show', $stay))->assertOk()->assertDontSee('Motif du tarif');
+        $this->actingAs($this->desk)->get('/admin/rooms/board')->assertOk()->assertSee('Motif <span class="text-muted fw-normal">(facultatif)</span>', false);
+    }
+
     public function test_a_discount_still_applies(): void
     {
         $this->negotiate(['discount_type' => 'montant', 'discount_value' => '3 000', 'discount_reason' => 'Geste', 'payments' => [['method' => 'wave', 'amount' => 15000]]])
@@ -98,7 +109,6 @@ class NegotiatedPricingTest extends TestCase
 
     public function test_the_agreement_is_complete_and_coherent(): void
     {
-        $this->negotiate(['negotiated_reason' => ''])->assertSessionHasErrors('negotiated_reason');
         $this->negotiate(['negotiated_price' => ''])->assertSessionHasErrors('negotiated_price');
         $this->negotiate(['negotiated_check_out' => ''])->assertSessionHasErrors('negotiated_check_out');
         $this->negotiate(['negotiated_check_out' => '2026-12-05T13:00'])->assertSessionHasErrors('negotiated_check_out');

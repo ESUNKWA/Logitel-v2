@@ -19,7 +19,8 @@ use Illuminate\Validation\Validator;
  * optional discount (amount or percentage), so it stays visible and traced.
  *
  * « Tarif négocié » (client request, 2026-12-05; permission affectations.negotiate): no duration,
- * the agreed price for the whole stay, the agreed departure and a mandatory reason instead.
+ * the agreed price for the whole stay and the agreed departure instead, with an optional reason
+ * (optional since 2026-12-05, client request).
  */
 class RoomAssignmentRequest extends FormRequest
 {
@@ -60,7 +61,7 @@ class RoomAssignmentRequest extends FormRequest
             'duration' => ['required_unless:pricing_mode,'.PricingMode::Negocie->value, 'nullable', 'integer', 'min:1', 'max:365'],
             'negotiated_price' => ['required_if:pricing_mode,'.PricingMode::Negocie->value, 'nullable', 'numeric', 'min:0', 'max:100000000'],
             'negotiated_check_out' => ['required_if:pricing_mode,'.PricingMode::Negocie->value, 'nullable', 'date'],
-            'negotiated_reason' => ['required_if:pricing_mode,'.PricingMode::Negocie->value, 'nullable', 'string', 'max:255'],
+            'negotiated_reason' => ['nullable', 'string', 'max:255'], // optional (client request, 2026-12-05)
             'adults' => ['required', 'integer', 'min:1'],
             'children' => ['required', 'integer', 'min:0'],
             ...$this->discountRules(),
@@ -170,7 +171,7 @@ class RoomAssignmentRequest extends FormRequest
             return [];
         }
 
-        return ['check_out' => $this->negotiatedCheckOut(), 'negotiated_reason' => trim((string) $this->input('negotiated_reason'))];
+        return ['check_out' => $this->negotiatedCheckOut(), 'negotiated_reason' => trim((string) $this->input('negotiated_reason')) ?: null];
     }
 
     /**
@@ -265,7 +266,6 @@ class RoomAssignmentRequest extends FormRequest
         return [
             'negotiated_price.required_if' => 'Saisissez le prix convenu avec le client.',
             'negotiated_check_out.required_if' => 'Saisissez l\'heure de sortie convenue.',
-            'negotiated_reason.required_if' => 'Indiquez le motif du tarif négocié (ex. client fidèle, accord du gérant).',
             ...$this->paymentLineMessages(),
         ];
     }

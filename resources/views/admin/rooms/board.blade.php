@@ -322,7 +322,7 @@
                                             @error('negotiated_check_out')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                         </div>
                                         <div class="col-12">
-                                            <label class="form-label" for="assign-negotiated-reason">Motif <span class="text-danger">*</span></label>
+                                            <label class="form-label" for="assign-negotiated-reason">Motif <span class="text-muted fw-normal">(facultatif)</span></label>
                                             <input type="text" maxlength="255" class="form-control @error('negotiated_reason') is-invalid @enderror" id="assign-negotiated-reason" name="negotiated_reason" value="{{ old('negotiated_reason') }}" placeholder="Ex. client fidèle, accord du gérant" data-negotiated-reason>
                                             @error('negotiated_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                         </div>

@@ -356,7 +356,8 @@
         var box = stayForm.querySelector('[data-negotiated-fields]');
         if (box) {
             box.hidden = !on;
-            box.querySelectorAll('input').forEach(function (input) { input.required = on; });
+            // Price and departure are required; the reason is optional (client request, 2026-12-05).
+            box.querySelectorAll('[data-negotiated-price], [data-negotiated-check-out]').forEach(function (input) { input.required = on; });
         }
         stayForm.querySelectorAll('[data-rated-only]').forEach(function (el) { el.hidden = on; });
         var duration = stayForm.querySelector('[data-duration-input]');
