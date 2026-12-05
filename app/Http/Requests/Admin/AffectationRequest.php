@@ -47,7 +47,7 @@ class AffectationRequest extends FormRequest
                     return;
                 }
 
-                [, $end] = $stay->pricing_mode->resolve($stay->check_in, (int) $this->input('duration'), null, $stay->stay_until);
+                $end = $stay->plannedEnd((int) $this->input('duration'));
 
                 $error = Room::find($stay->room_id)?->availabilityError($stay->check_in, $end, $stay->id);
                 if ($error) {
@@ -57,7 +57,11 @@ class AffectationRequest extends FormRequest
                 // Same price as the model will compute: the forfait for the new duration (on the
                 // stay's entry day; affectations only), else rate × duration.
                 $duration = (int) $this->input('duration');
-                $special = $stay->origin === Reservation::ORIGIN_AFFECTATION
+                // « Tarif négocié »: one forfait, the agreed price (the duration stays 1).
+                if ($stay->pricing_mode->isNegotiated()) {
+                    $duration = 1;
+                }
+                $special = $stay->origin === Reservation::ORIGIN_AFFECTATION && ! $stay->pricing_mode->isNegotiated()
                     ? SpecialRate::best($stay->room?->room_type_id, $stay->pricing_mode, $duration, $stay->check_in, (string) $stay->unit_rate)
                     : null;
                 $subtotal = $special ? bcadd((string) $special->price, '0', 2) : bcmul((string) $stay->unit_rate, (string) $duration, 2);

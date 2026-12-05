@@ -17,6 +17,9 @@ use Illuminate\Validation\Validator;
  * submitted); staff pick the pricing mode and the duration in that mode's unit. The rate is
  * always the room type's (not editable — client request); a reduction goes through the
  * optional discount (amount or percentage), so it stays visible and traced.
+ *
+ * « Tarif négocié » (client request, 2026-12-05; permission affectations.negotiate): no duration,
+ * the agreed price for the whole stay, the agreed departure and a mandatory reason instead.
  */
 class RoomAssignmentRequest extends FormRequest
 {
@@ -54,7 +57,10 @@ class RoomAssignmentRequest extends FormRequest
             'new_last_name' => ['nullable', 'string', 'max:255'],
             'new_phone' => ['nullable', 'string', 'max:50'],
             'pricing_mode' => ['required', new Enum(PricingMode::class)],
-            'duration' => ['required', 'integer', 'min:1', 'max:365'],
+            'duration' => ['required_unless:pricing_mode,'.PricingMode::Negocie->value, 'nullable', 'integer', 'min:1', 'max:365'],
+            'negotiated_price' => ['required_if:pricing_mode,'.PricingMode::Negocie->value, 'nullable', 'numeric', 'min:0', 'max:100000000'],
+            'negotiated_check_out' => ['required_if:pricing_mode,'.PricingMode::Negocie->value, 'nullable', 'date'],
+            'negotiated_reason' => ['required_if:pricing_mode,'.PricingMode::Negocie->value, 'nullable', 'string', 'max:255'],
             'adults' => ['required', 'integer', 'min:1'],
             'children' => ['required', 'integer', 'min:0'],
             ...$this->discountRules(),
@@ -74,7 +80,27 @@ class RoomAssignmentRequest extends FormRequest
                     return;
                 }
 
-                if ($mode->rateFor($room->roomType) === null) {
+                if ($mode->isNegotiated()) {
+                    if ($this->user()->cannot('affectations.negotiate')) {
+                        $validator->errors()->add('pricing_mode', 'Vous n\'avez pas le droit de négocier le tarif : choisissez une autre formule.');
+
+                        return;
+                    }
+                    if ($validator->errors()->hasAny(['negotiated_price', 'negotiated_check_out', 'negotiated_reason'])) {
+                        return;
+                    }
+                    $end = $this->negotiatedCheckOut();
+                    if ($end->lte($this->arrival())) {
+                        $validator->errors()->add('negotiated_check_out', 'L\'heure de sortie convenue doit être après l\'arrivée (maintenant).');
+
+                        return;
+                    }
+                    if ($end->gt($this->arrival()->addDays(365))) {
+                        $validator->errors()->add('negotiated_check_out', 'Un séjour ne peut pas dépasser 365 jours.');
+
+                        return;
+                    }
+                } elseif ($mode->rateFor($room->roomType) === null) {
                     $validator->errors()->add('pricing_mode', "Le mode « {$mode->getLabel()} » n'est pas proposé pour ce type de chambre (aucun tarif défini).");
 
                     return;
@@ -83,7 +109,7 @@ class RoomAssignmentRequest extends FormRequest
                 // Nothing is billed yet: the due amount is the stay's total (its forfait, else room
                 // type rate × duration, − discount), and it must be cashed in full — no more, no
                 // less (a free stay needs no payment).
-                if (is_numeric($this->input('duration'))) {
+                if ($mode->isNegotiated() || is_numeric($this->input('duration'))) {
                     $subtotal = $this->subtotal();
                     $this->checkDiscount($validator, $subtotal);
                     $total = $this->totalAfterDiscount($subtotal);
@@ -118,7 +144,33 @@ class RoomAssignmentRequest extends FormRequest
      */
     public function unitRate(): string
     {
+        // « Tarif négocié »: the agreed price for the whole stay (one forfait).
+        if ($this->pricingMode()?->isNegotiated()) {
+            return bcadd((string) ($this->input('negotiated_price') ?: '0'), '0', 2);
+        }
+
         return (string) ($this->pricingMode()?->rateFor($this->targetRoom()?->roomType) ?? '0');
+    }
+
+    /** The agreed departure of a « Tarif négocié » (minutes precision). */
+    public function negotiatedCheckOut(): Carbon
+    {
+        return Carbon::parse((string) $this->input('negotiated_check_out'))->second(0);
+    }
+
+    /**
+     * What the new stay stores besides the common fields: the agreed departure and reason of a
+     * « Tarif négocié », nothing for the other formulas.
+     *
+     * @return array<string, mixed>
+     */
+    public function negotiatedAttributes(): array
+    {
+        if (! $this->pricingMode()?->isNegotiated()) {
+            return [];
+        }
+
+        return ['check_out' => $this->negotiatedCheckOut(), 'negotiated_reason' => trim((string) $this->input('negotiated_reason'))];
     }
 
     /**
@@ -129,7 +181,7 @@ class RoomAssignmentRequest extends FormRequest
     {
         $mode = $this->pricingMode();
         $duration = (int) $this->input('duration');
-        if (! $mode || $duration < 1) {
+        if (! $mode || $mode->isNegotiated() || $duration < 1) {
             return null;
         }
         [$start] = $mode->resolve($this->arrival(), $duration);
@@ -143,6 +195,10 @@ class RoomAssignmentRequest extends FormRequest
     public function subtotal(): string
     {
         $special = $this->specialRate();
+
+        if ($this->pricingMode()?->isNegotiated()) {
+            return $this->unitRate();
+        }
 
         return $special ? bcadd((string) $special->price, '0', 2) : bcmul($this->unitRate(), (string) (int) $this->input('duration'), 2);
     }
@@ -168,6 +224,10 @@ class RoomAssignmentRequest extends FormRequest
      */
     public function period(): array
     {
+        if ($this->pricingMode()->isNegotiated()) {
+            return $this->pricingMode()->resolve($this->arrival(), 1, $this->negotiatedCheckOut());
+        }
+
         return $this->pricingMode()->resolve($this->arrival(), (int) $this->validated('duration'), null, $this->stayUntil());
     }
 
@@ -189,6 +249,9 @@ class RoomAssignmentRequest extends FormRequest
             'pricing_mode' => 'mode',
             'duration' => 'durée',
             'unit_rate' => 'tarif',
+            'negotiated_price' => 'prix convenu',
+            'negotiated_check_out' => 'heure de sortie convenue',
+            'negotiated_reason' => 'motif du tarif négocié',
             ...$this->discountAttributeNames(),
             'new_first_name' => 'prénom du client',
             'new_last_name' => 'nom du client',
@@ -200,6 +263,9 @@ class RoomAssignmentRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'negotiated_price.required_if' => 'Saisissez le prix convenu avec le client.',
+            'negotiated_check_out.required_if' => 'Saisissez l\'heure de sortie convenue.',
+            'negotiated_reason.required_if' => 'Indiquez le motif du tarif négocié (ex. client fidèle, accord du gérant).',
             ...$this->paymentLineMessages(),
         ];
     }

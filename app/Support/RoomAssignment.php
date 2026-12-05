@@ -57,8 +57,9 @@ class RoomAssignment
                 'adults' => $data['adults'],
                 'children' => $data['children'],
                 'status' => ReservationStatus::Confirmee,
-                'unit_rate' => $request->unitRate(), // the room type's rate, never the submitted one
+                'unit_rate' => $request->unitRate(), // the room type's rate, never the submitted one — or the agreed price (« Tarif négocié »)
                 ...$request->discountAttributes(),
+                ...$request->negotiatedAttributes(),
                 'origin' => Reservation::ORIGIN_AFFECTATION,
             ]);
 

@@ -38,7 +38,7 @@
                     <thead>
                         <tr>
                             <th>Type de chambre</th>
-                            @foreach (\App\Enums\PricingMode::cases() as $mode)
+                            @foreach (\App\Enums\PricingMode::rated() as $mode)
                                 <th class="text-end"><i class="fas {{ $mode->icon() }} mode-icon mode--{{ $mode->value }}" aria-hidden="true"></i> {{ $mode->getLabel() }}@if ($mode === \App\Enums\PricingMode::Nuitee)<div class="small text-muted fw-normal">{{ str_replace(':', 'h', config('hotel.night.from')) }} → {{ str_replace(':', 'h', config('hotel.night.until')) }}</div>@endif</th>
                             @endforeach
                             <th class="text-end">Libres</th>
@@ -48,7 +48,7 @@
                         @foreach ($rateGrid as $row)
                             <tr>
                                 <td><strong>{{ $row['type']->name }}</strong>@if ($row['type']->capacity_adults)<div class="small text-muted">{{ $row['type']->capacity_adults }} adulte(s){{ $row['type']->capacity_children ? ' + '.$row['type']->capacity_children.' enfant(s)' : '' }}</div>@endif</td>
-                                @foreach (\App\Enums\PricingMode::cases() as $mode)
+                                @foreach (\App\Enums\PricingMode::rated() as $mode)
                                     <td class="text-end">{!! $mode->rateFor($row['type']) !== null ? '<strong>'.e(number_format((float) $mode->rateFor($row['type']), 0, ',', ' ')).'</strong>' : '<span class="text-muted">—</span>' !!}@if ($mode === \App\Enums\PricingMode::Sejour && $mode->rateFor($row['type']) !== null && ($until = \App\Enums\PricingMode::stayUntilFor($row['type'])))<div class="small text-muted">jusqu'à {{ \App\Enums\PricingMode::clock($until) }}</div>@endif</td>
                                 @endforeach
                                 <td class="text-end"><span class="badge bg-{{ $row['free'] ? 'success' : 'secondary' }}">{{ $row['free'] }}</span></td>
@@ -95,7 +95,7 @@
     @php($byType = $state === 'disponible' ? $group['rooms']->groupBy(fn ($r) => $r->roomType?->name ?? 'Sans type')->sortKeys(SORT_NATURAL | SORT_FLAG_CASE) : collect(['' => $group['rooms']]))
     @foreach ($byType as $typeName => $typeRooms)
     @if ($state === 'disponible')
-        @php($lowest = collect(\App\Enums\PricingMode::cases())->map(fn ($m) => [$m, $m->rateFor($typeRooms->first()->roomType)])->filter(fn ($p) => $p[1] !== null)->sortBy(fn ($p) => (float) $p[1])->first())
+        @php($lowest = collect(\App\Enums\PricingMode::rated())->map(fn ($m) => [$m, $m->rateFor($typeRooms->first()->roomType)])->filter(fn ($p) => $p[1] !== null)->sortBy(fn ($p) => (float) $p[1])->first())
         <h3 class="room-type-heading">
             <span class="room-type-heading__name">{{ $typeName }}</span>
             <span class="room-type-heading__count">{{ $typeRooms->count() }} libre{{ $typeRooms->count() > 1 ? 's' : '' }}</span>
@@ -212,7 +212,7 @@
                 @if ($room->isAvailableNow())
                     {{-- Free room: its formulas and prices, to inform the guest before assigning. --}}
                     <ul class="room-card__rates">
-                        @foreach (\App\Enums\PricingMode::cases() as $mode)
+                        @foreach (\App\Enums\PricingMode::rated() as $mode)
                             @if ($mode->rateFor($room->roomType) !== null)
                                 <li>
                                     <span><i class="fas {{ $mode->icon() }} mode-icon mode--{{ $mode->value }}" aria-hidden="true"></i> {{ $mode->getLabel(\App\Enums\PricingMode::stayUntilFor($room->roomType)) }}@if ($mode === \App\Enums\PricingMode::Nuitee && ! $nightOpen) <small class="text-muted">dès {{ str_replace(':', 'h', config('hotel.night.from')) }}</small>@endif</span>
@@ -296,13 +296,40 @@
                             <div class="col-12">
                                 <label class="form-label d-block">Mode</label>
                                 <div class="btn-group w-100" role="group">
-                                    @foreach (\App\Enums\PricingMode::cases() as $mode)
+                                    @foreach (\App\Enums\PricingMode::rated() as $mode)
                                         <input type="radio" class="btn-check" name="pricing_mode" id="mode-{{ $mode->value }}" value="{{ $mode->value }}" data-mode-option @checked(old('pricing_mode') === $mode->value)>
                                         <label class="btn mode-btn mode--{{ $mode->value }}" for="mode-{{ $mode->value }}"><i class="fas {{ $mode->icon() }}" aria-hidden="true"></i> {{ $mode->getLabel() }}</label>
                                     @endforeach
                                 </div>
+                                @can('affectations.negotiate')
+                                    {{-- « Tarif négocié » (client request, 2026-12-05): price and departure agreed with the guest. --}}
+                                    @php($negotiated = \App\Enums\PricingMode::Negocie)
+                                    <input type="radio" class="btn-check" name="pricing_mode" id="mode-{{ $negotiated->value }}" value="{{ $negotiated->value }}" data-mode-option @checked(old('pricing_mode') === $negotiated->value)>
+                                    <label class="btn mode-btn mode--{{ $negotiated->value }} w-100 mt-2" for="mode-{{ $negotiated->value }}"><i class="fas {{ $negotiated->icon() }}" aria-hidden="true"></i> {{ $negotiated->getLabel() }}</label>
+                                @endcan
                             </div>
-                            <div class="col-4">
+                            @can('affectations.negotiate')
+                                <div class="col-12" data-negotiated-fields hidden>
+                                    <div class="row g-2 negotiated-fields">
+                                        <div class="col-sm-6">
+                                            <label class="form-label" for="assign-negotiated-price">Prix convenu (FCFA, tout le séjour)</label>
+                                            <input type="text" inputmode="numeric" class="form-control @error('negotiated_price') is-invalid @enderror" id="assign-negotiated-price" name="negotiated_price" value="{{ old('negotiated_price') }}" data-money data-negotiated-price>
+                                            @error('negotiated_price')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        </div>
+                                        <div class="col-sm-6">
+                                            <label class="form-label" for="assign-negotiated-check-out">Sortie convenue</label>
+                                            <input type="datetime-local" class="form-control @error('negotiated_check_out') is-invalid @enderror" id="assign-negotiated-check-out" name="negotiated_check_out" value="{{ old('negotiated_check_out') }}" data-negotiated-check-out>
+                                            @error('negotiated_check_out')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label" for="assign-negotiated-reason">Motif <span class="text-danger">*</span></label>
+                                            <input type="text" maxlength="255" class="form-control @error('negotiated_reason') is-invalid @enderror" id="assign-negotiated-reason" name="negotiated_reason" value="{{ old('negotiated_reason') }}" placeholder="Ex. client fidèle, accord du gérant" data-negotiated-reason>
+                                            @error('negotiated_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        </div>
+                                    </div>
+                                </div>
+                            @endcan
+                            <div class="col-4" data-rated-only>
                                 <label class="form-label" for="assign-duration" data-duration-label>Durée</label>
                                 <input type="number" min="1" max="365" step="1" class="form-control" id="assign-duration" name="duration" value="{{ old('duration', 1) }}" data-duration-input required>
                             </div>
@@ -316,7 +343,7 @@
                             </div>
                             <div class="col-12 mt-1" data-forfait-hint hidden></div>
                             <div class="col-12 mt-1 perks-hint" data-perks-hint hidden></div>
-                            <div class="col-12">
+                            <div class="col-12" data-rated-only>
                                 <label class="form-label" for="assign-rate">Tarif <span data-rate-unit></span> (FCFA)</label>
                                 <input type="text" class="form-control rate-locked" id="assign-rate" value="" data-money data-unit-rate-input readonly tabindex="-1">
                                 <div class="form-text">Tarif du type de chambre (non modifiable). Pour une réduction, utilisez la remise.</div>

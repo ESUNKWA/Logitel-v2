@@ -26,6 +26,7 @@ enum Permission: string
     case AffectationsManage = 'affectations.manage';
     case AffectationsCancel = 'affectations.cancel';
     case AffectationsDelete = 'affectations.delete';
+    case AffectationsNegotiate = 'affectations.negotiate';
     case InvoicesView = 'invoices.view';
     case PaymentsCreate = 'payments.create';
     case PaymentsDelete = 'payments.delete';
@@ -64,6 +65,7 @@ enum Permission: string
             self::AffectationsView => 'Voir les affectations (séjours en cours et passés)',
             self::AffectationsManage => 'Affecter une chambre, prolonger un séjour, valider une sortie',
             self::AffectationsCancel => 'Annuler une affectation',
+            self::AffectationsNegotiate => 'Négocier le tarif et l\'heure de sortie d\'une affectation (formule « Tarif négocié », avec un motif)',
             self::AffectationsDelete => 'Supprimer des affectations saisies par erreur, corbeille (restaurer, supprimer définitivement) — Gérant uniquement',
             self::InvoicesView => 'Voir les factures',
             self::PaymentsCreate => 'Enregistrer un paiement',
@@ -94,7 +96,7 @@ enum Permission: string
         return match ($this) {
             self::RoomsView, self::RoomsEdit, self::RoomsManage => 'Chambres',
             self::GuestsList, self::GuestsView, self::GuestsManage, self::GuestsDelete => 'Clients',
-            self::AffectationsView, self::AffectationsManage, self::AffectationsCancel, self::AffectationsDelete => 'Affectations',
+            self::AffectationsView, self::AffectationsManage, self::AffectationsCancel, self::AffectationsDelete, self::AffectationsNegotiate => 'Affectations',
             self::ReservationsView, self::ReservationsManage, self::ReservationsCancel => 'Réservations',
             self::InvoicesView, self::PaymentsCreate, self::PaymentsDelete => 'Factures et paiements',
             self::SalesCreate, self::SalesCancel, self::CatalogManage => 'Ventes (restauration, bar, plage et piscine)',

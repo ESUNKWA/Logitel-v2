@@ -32,7 +32,7 @@ class PricingModeColorsTest extends TestCase
 
     public function test_every_mode_has_an_icon(): void
     {
-        $this->assertSame(['fa-clock', 'fa-sun', 'fa-moon', 'fa-calendar-alt'],
+        $this->assertSame(['fa-clock', 'fa-sun', 'fa-moon', 'fa-calendar-alt', 'fa-handshake'],
             array_map(fn (PricingMode $m) => $m->icon(), PricingMode::cases()));
     }
 
@@ -42,20 +42,24 @@ class PricingModeColorsTest extends TestCase
 
         $html = $this->get('/admin/rooms/board')->assertOk()->getContent();
 
-        foreach (PricingMode::cases() as $mode) {
+        foreach (PricingMode::rated() as $mode) {
             $this->assertStringContainsString('name="pricing_mode" id="mode-'.$mode->value.'" value="'.$mode->value.'" data-mode-option', $html);
             $this->assertStringContainsString('<label class="btn mode-btn mode--'.$mode->value.'" for="mode-'.$mode->value.'"><i class="fas '.$mode->icon().'" aria-hidden="true"></i> '.e($mode->getLabel()).'</label>', $html);
             // Prices on the free card and in the rate grid carry the mode's icon too.
             $this->assertStringContainsString('<i class="fas '.$mode->icon().' mode-icon mode--'.$mode->value.'" aria-hidden="true"></i>', $html);
         }
         $this->assertStringNotContainsString('btn-outline-primary" for="mode-', $html);
+        // « Tarif négocié »: its own full-width button, for whoever may negotiate.
+        $this->assertStringContainsString('<label class="btn mode-btn mode--negocie w-100 mt-2" for="mode-negocie"><i class="fas fa-handshake" aria-hidden="true"></i> Tarif négocié</label>', $html);
     }
 
     public function test_the_reservation_form_colours_each_mode_button(): void
     {
         $html = $this->get(route('admin.reservations.create'))->assertOk()->getContent();
 
-        foreach (PricingMode::cases() as $mode) {
+        // « Tarif négocié » is an affectation formula only (2026-12-05).
+        $this->assertStringNotContainsString('booking-mode-negocie', $html);
+        foreach (PricingMode::rated() as $mode) {
             $this->assertStringContainsString('id="booking-mode-'.$mode->value.'" value="'.$mode->value.'" data-booking-mode data-availability-trigger', $html);
             $this->assertStringContainsString('<label class="btn mode-btn mode--'.$mode->value.'" for="booking-mode-'.$mode->value.'"><i class="fas '.$mode->icon().'" aria-hidden="true"></i>', $html);
         }

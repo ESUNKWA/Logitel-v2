@@ -14,7 +14,6 @@ use App\Rules\RoomIsAvailableForDates;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Validator;
 
 /**
@@ -80,7 +79,7 @@ class ReservationRequest extends FormRequest
             'client_last_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'client_company_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'client_tax_id' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'pricing_mode' => ['nullable', new Enum(PricingMode::class)],
+            'pricing_mode' => ['nullable', Rule::in(array_column(PricingMode::rated(), 'value'))], // « Tarif négocié »: affectations only (2026-12-05)
             'arrival_date' => $this->sendsArrivalFields() ? ['required', 'date_format:Y-m-d'] : ['exclude'],
             'arrival_time' => $this->sendsArrivalFields() ? ['required', 'date_format:H:i'] : ['exclude'],
             'check_in' => $this->sendsArrivalFields() ? ['nullable', 'date'] : ['required', 'date'],

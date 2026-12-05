@@ -34,7 +34,7 @@ class Reservation extends Model
     {
         return ['status' => 'Statut', 'room_id' => 'Chambre', 'guest_id' => 'Client', 'pricing_mode' => 'Formule', 'duration' => 'Durée',
             'check_in' => 'Entrée', 'check_out' => 'Sortie prévue', 'unit_rate' => 'Tarif', 'discount_amount' => 'Remise',
-            'discount_reason' => 'Motif de la remise', 'total_amount' => 'Total', 'adults' => 'Adultes', 'children' => 'Enfants', 'notes' => 'Notes'];
+            'discount_reason' => 'Motif de la remise', 'negotiated_reason' => 'Motif du tarif négocié', 'total_amount' => 'Total', 'adults' => 'Adultes', 'children' => 'Enfants', 'notes' => 'Notes'];
     }
 
     public function auditKey(): string
@@ -136,6 +136,7 @@ class Reservation extends Model
         'discount_type',
         'discount_value',
         'discount_reason',
+        'negotiated_reason',
     ];
 
     public const DISCOUNT_AMOUNT = 'montant';
@@ -389,7 +390,8 @@ class Reservation extends Model
     private function applySpecialRate(): void
     {
         $best = null;
-        if ($this->origin === self::ORIGIN_AFFECTATION && $this->unit_rate !== null && $this->check_in) {
+        // « Tarif négocié »: the agreed price is the price — no forfait on top.
+        if ($this->origin === self::ORIGIN_AFFECTATION && $this->unit_rate !== null && $this->check_in && $this->pricing_mode?->isNegotiated() !== true) {
             $roomTypeId = Room::query()->whereKey($this->room_id)->value('room_type_id');
             $best = SpecialRate::best($roomTypeId, $this->pricing_mode, (int) $this->duration, $this->check_in, (string) $this->unit_rate);
         }
@@ -406,7 +408,8 @@ class Reservation extends Model
     private function applyPerks(): void
     {
         $roomTypeId = $this->room_id ? Room::query()->whereKey($this->room_id)->value('room_type_id') : null;
-        $labels = Perk::labelsFor($roomTypeId, $this->pricing_mode ?? PricingMode::Nuitee);
+        // « Tarif négocié »: what is included is part of the agreement, not promised automatically.
+        $labels = $this->pricing_mode?->isNegotiated() ? [] : Perk::labelsFor($roomTypeId, $this->pricing_mode ?? PricingMode::Nuitee);
 
         $this->perks = $labels === [] ? null : $labels;
     }
@@ -504,8 +507,25 @@ class Reservation extends Model
         return $this->pricing_mode->getLabel($this->stay_until);
     }
 
+    /**
+     * The departure this stay would have with `$duration` units of its formula — for a
+     * « Tarif négocié », its agreed departure (never computed from a duration).
+     */
+    public function plannedEnd(int $duration): Carbon
+    {
+        if ($this->pricing_mode?->isNegotiated()) {
+            return Carbon::instance($this->check_out);
+        }
+
+        return $this->pricing_mode->resolve($this->check_in, $duration, null, $this->stay_until)[1];
+    }
+
     public function billingLabel(): string
     {
+        if ($this->pricing_mode?->isNegotiated()) {
+            return 'Tarif négocié : '.number_format((float) $this->unit_rate, 0, ',', ' ').' FCFA, sortie le '.$this->check_out?->format('d/m/Y à H\hi');
+        }
+
         if ($this->hasSpecialRate()) {
             return 'Forfait '.$this->pricing_mode->durationLabel($this->duration, $this->stay_until)
                 .' : '.number_format((float) $this->special_price, 0, ',', ' ').' FCFA'
@@ -544,6 +564,10 @@ class Reservation extends Model
             $reservation->check_in = $start;
             $reservation->check_out = $end;
             $reservation->duration = $duration;
+            // The agreement's reason belongs to « Tarif négocié » only.
+            if (! $mode->isNegotiated()) {
+                $reservation->negotiated_reason = null;
+            }
 
             // Who did the check-in / check-out / cancellation, and when (never from input).
             if ($reservation->isDirty('status')) {

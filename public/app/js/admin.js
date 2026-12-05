@@ -219,6 +219,28 @@
             return;
         }
 
+        toggleNegotiated(checked.value === 'negocie');
+
+        // « Tarif négocié » (2026-12-05): the agreed price for the whole stay and the agreed
+        // departure, typed by the réception — no rate, duration, forfait or included perk.
+        if (checked.value === 'negocie') {
+            var priceInput = stayForm.querySelector('[data-negotiated-price]');
+            var outInput = stayForm.querySelector('[data-negotiated-check-out]');
+            var agreed = priceInput ? moneyValue(priceInput) : 0;
+            var out = outInput && outInput.value ? new Date(outInput.value) : null;
+            var negotiatedTooHigh = discountTooHigh(stayScope, agreed);
+            var negotiatedDiscount = negotiatedTooHigh ? 0 : discountAmount(stayScope, agreed);
+            renderForfaitHint(checked.value, 1);
+            renderPerksHint(stayForm.querySelector('[data-perks-hint]'), null, null);
+            renderTotal(preview, (out && !isNaN(out.getTime()) ? 'Sortie convenue : ' + formatDateTime(out) : 'Saisissez la sortie convenue') + ' — Tarif négocié — ',
+                agreed, negotiatedDiscount, negotiatedTooHigh);
+            var negotiatedPayments = stayScope.querySelector('[data-payment-lines]');
+            if (negotiatedPayments && negotiatedPayments.paymentLines) {
+                negotiatedPayments.paymentLines.setDue(agreed - negotiatedDiscount);
+            }
+            return;
+        }
+
         var labels = unitLabels(checked.value, config);
         stayForm.querySelector('[data-duration-label]').textContent = labels.duration;
         stayForm.querySelector('[data-rate-unit]').textContent = labels.rate;
@@ -325,10 +347,28 @@
         });
     };
 
+    // Shows the « Tarif négocié » fields (and hides duration and rate), or the reverse; only the
+    // shown fields are required.
+    var toggleNegotiated = function (on) {
+        if (!stayForm) {
+            return;
+        }
+        var box = stayForm.querySelector('[data-negotiated-fields]');
+        if (box) {
+            box.hidden = !on;
+            box.querySelectorAll('input').forEach(function (input) { input.required = on; });
+        }
+        stayForm.querySelectorAll('[data-rated-only]').forEach(function (el) { el.hidden = on; });
+        var duration = stayForm.querySelector('[data-duration-input]');
+        if (duration) {
+            duration.required = !on;
+        }
+    };
+
     var selectMode = function (radio) {
         radio.checked = true;
         var rateInput = stayForm.querySelector('[data-unit-rate-input]');
-        if (currentCard) {
+        if (currentCard && radio.value !== 'negocie') {
             var rate = currentCard.dataset[RATE_KEYS[radio.value]];
             setMoney(rateInput, rate ? parseFloat(rate) : ''); // FCFA: no decimals
         }
@@ -340,6 +380,10 @@
             radio.addEventListener('change', function () { selectMode(radio); });
         });
         stayForm.querySelector('[data-duration-input]').addEventListener('input', refreshStayPreview);
+        stayForm.querySelectorAll('[data-negotiated-price], [data-negotiated-check-out]').forEach(function (input) {
+            input.addEventListener('input', refreshStayPreview);
+            input.addEventListener('change', refreshStayPreview);
+        });
         bindDiscount(stayScope, refreshStayPreview);
     }
 
@@ -367,6 +411,19 @@
 
         // A new room starts without a discount (after a failed submission it's kept).
         var discountBox = assignModal.querySelector('[data-discount]');
+        // « Tarif négocié »: empty for a new room; the departure can't be before now.
+        var negotiatedBox = assignModal.querySelector('[data-negotiated-fields]');
+        if (negotiatedBox) {
+            if (!restore) {
+                negotiatedBox.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+            }
+            var nowLocal = new Date();
+            var outField = negotiatedBox.querySelector('[data-negotiated-check-out]');
+            if (outField) {
+                outField.min = nowLocal.getFullYear() + '-' + pad(nowLocal.getMonth() + 1) + '-' + pad(nowLocal.getDate()) + 'T' + pad(nowLocal.getHours()) + ':' + pad(nowLocal.getMinutes());
+            }
+        }
+
         if (!restore && discountBox) {
             discountBox.querySelector('[data-discount-value]').value = '';
             discountBox.querySelector('[data-discount-type]').value = 'montant';
@@ -385,7 +442,8 @@
             // others are hidden, not greyed. The nuitée stays selectable before its window: the
             // receptionist may let a guest in at 21h30 (it's then that evening's night).
             stayForm.querySelectorAll('[data-mode-option]').forEach(function (radio) {
-                var offered = card.dataset[RATE_KEYS[radio.value]] !== '';
+                // « Tarif négocié » has no rate: offered whenever its button is there (permission).
+                var offered = radio.value === 'negocie' || card.dataset[RATE_KEYS[radio.value]] !== '';
                 radio.disabled = !offered;
                 var label = stayForm.querySelector('label[for="' + radio.id + '"]');
                 if (label) {

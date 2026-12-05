@@ -22,7 +22,7 @@
     <div class="col-12">
         <label class="form-label d-block">Mode</label>
         <div class="btn-group w-100 booking-modes" role="group">
-            @foreach (\App\Enums\PricingMode::cases() as $mode)
+            @foreach (\App\Enums\PricingMode::rated() as $mode)
                 <input type="radio" class="btn-check" name="pricing_mode" id="forfait-mode-{{ $mode->value }}" value="{{ $mode->value }}" @checked($selectedMode === $mode->value) required>
                 <label class="btn mode-btn mode--{{ $mode->value }}" for="forfait-mode-{{ $mode->value }}"><i class="fas {{ $mode->icon() }}" aria-hidden="true"></i> {{ $mode->getLabel() }}</label>
             @endforeach

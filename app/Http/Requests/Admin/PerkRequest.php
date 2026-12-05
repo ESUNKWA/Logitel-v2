@@ -28,7 +28,7 @@ class PerkRequest extends FormRequest
             'room_type_ids' => ['exclude_if:all_room_types,1', 'required', 'array', 'min:1'],
             'room_type_ids.*' => ['integer', 'distinct', 'exists:room_types,id'],
             'modes' => ['nullable', 'array'],
-            'modes.*' => ['string', 'distinct', Rule::in(array_column(PricingMode::cases(), 'value'))],
+            'modes.*' => ['string', 'distinct', Rule::in(array_column(PricingMode::rated(), 'value'))],
             'position' => ['nullable', 'integer', 'min:0', 'max:999'],
             'is_active' => ['boolean'],
         ];
@@ -41,7 +41,7 @@ class PerkRequest extends FormRequest
      */
     public function perkAttributes(): array
     {
-        $modes = collect(PricingMode::cases())
+        $modes = collect(PricingMode::rated())
             ->map->value
             ->filter(fn (string $mode) => in_array($mode, $this->validated('modes') ?? [], true))
             ->values()
@@ -50,7 +50,7 @@ class PerkRequest extends FormRequest
         return [
             'label' => trim($this->validated('label')),
             'all_room_types' => $this->boolean('all_room_types'),
-            'modes' => $modes === [] || count($modes) === count(PricingMode::cases()) ? null : $modes,
+            'modes' => $modes === [] || count($modes) === count(PricingMode::rated()) ? null : $modes,
             'position' => (int) ($this->validated('position') ?? 0),
             'is_active' => $this->boolean('is_active'),
         ];

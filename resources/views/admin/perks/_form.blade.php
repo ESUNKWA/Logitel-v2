@@ -42,7 +42,7 @@
 <h6 class="mt-4 mb-1">Formules</h6>
 <p class="text-muted small mb-2">Sans formule cochée : toutes les formules.</p>
 <div class="amenity-grid">
-    @foreach (\App\Enums\PricingMode::cases() as $mode)
+    @foreach (\App\Enums\PricingMode::rated() as $mode)
         <input type="checkbox" class="btn-check" id="perk-mode-{{ $mode->value }}" name="modes[]" value="{{ $mode->value }}" @checked(in_array($mode->value, $selectedModes, true))>
         <label class="amenity-chip" for="perk-mode-{{ $mode->value }}"><i class="fas {{ $mode->icon() }}"></i> {{ $mode->getLabel() }}</label>
     @endforeach

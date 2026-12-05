@@ -3150,11 +3150,13 @@ table.dataTable th.text-end, table.dataTable td.text-end { text-align: right; }
     --ek-mode-journee: #a87b00; --ek-mode-journee-rgb: 196, 150, 0;
     --ek-mode-nuitee: #343a96;  --ek-mode-nuitee-rgb: 52, 58, 150;
     --ek-mode-sejour: #0f7c76;  --ek-mode-sejour-rgb: 15, 124, 118;
+    --ek-mode-negocie: #a3346f; --ek-mode-negocie-rgb: 163, 52, 111; /* « Tarif négocié » (2026-12-05) */
 }
 .mode--heure   { --mode: var(--ek-mode-heure);   --mode-rgb: var(--ek-mode-heure-rgb);   --mode-fill: var(--ek-mode-heure);  --mode-on: #fff;    --mode-text: var(--ek-mode-heure); }
 .mode--journee { --mode: var(--ek-mode-journee); --mode-rgb: var(--ek-mode-journee-rgb); --mode-fill: #f5c518;               --mode-on: #2e2300; --mode-text: #6f5200; }
 .mode--nuitee  { --mode: var(--ek-mode-nuitee);  --mode-rgb: var(--ek-mode-nuitee-rgb);  --mode-fill: var(--ek-mode-nuitee); --mode-on: #fff;    --mode-text: var(--ek-mode-nuitee); }
 .mode--sejour  { --mode: var(--ek-mode-sejour);  --mode-rgb: var(--ek-mode-sejour-rgb);  --mode-fill: var(--ek-mode-sejour); --mode-on: #fff;    --mode-text: var(--ek-mode-sejour); }
+.mode--negocie { --mode: var(--ek-mode-negocie); --mode-rgb: var(--ek-mode-negocie-rgb); --mode-fill: var(--ek-mode-negocie); --mode-on: #fff;   --mode-text: var(--ek-mode-negocie); }
 
 /* Mode selector buttons: all the same neutral look at rest (client request, 2026-10-25),
    filled with the mode's own colour once chosen. */
@@ -3188,6 +3190,7 @@ form:has(input[name="pricing_mode"][value="heure"]:checked) .assign-pay__total {
 form:has(input[name="pricing_mode"][value="journee"]:checked) .assign-pay__total { --pay-fill: #f5c518; --pay-on: #2e2300; }
 form:has(input[name="pricing_mode"][value="nuitee"]:checked) .assign-pay__total { --pay-fill: var(--ek-mode-nuitee); --pay-on: #fff; }
 form:has(input[name="pricing_mode"][value="sejour"]:checked) .assign-pay__total { --pay-fill: var(--ek-mode-sejour); --pay-on: #fff; }
+form:has(input[name="pricing_mode"][value="negocie"]:checked) .assign-pay__total { --pay-fill: var(--ek-mode-negocie); --pay-on: #fff; }
 .assign-pay__total { border-left-color: var(--pay-fill, var(--ek-primary)); }
 /* A box whose formula is fixed (stay extension) carries its mode class instead of radios. */
 .assign-pay__total[class*="mode--"] { --pay-fill: var(--mode-fill); --pay-on: var(--mode-on); }

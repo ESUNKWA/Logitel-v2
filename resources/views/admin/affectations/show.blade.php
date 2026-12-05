@@ -65,6 +65,10 @@
                     <dd class="col-7">{{ $affectation->guest?->fullName() }}@if ($affectation->guest?->phone) — {{ \App\Support\PhoneFormat::display($affectation->guest->phone) }}@endif</dd>
                     <dt class="col-5">Formule</dt>
                     <dd class="col-7"><x-admin::mode-badge :mode="$affectation->pricing_mode" :until="$affectation->stay_until" /> : {{ $affectation->billingLabel() }}</dd>
+                    @if ($affectation->negotiated_reason)
+                        <dt class="col-5">Motif du tarif</dt>
+                        <dd class="col-7">{{ $affectation->negotiated_reason }}</dd>
+                    @endif
                     @if ($affectation->hasDiscount())
                         <dt class="col-5">Remise</dt>
                         <dd class="col-7"><span class="text-success fw-semibold">− {{ number_format((float) $affectation->discount_amount, 0, ',', ' ') }} FCFA</span> <span class="small text-muted">({{ $affectation->discountLabel() }}@if ($affectation->discountedBy) · par {{ $affectation->discountedBy->name }}@endif)</span></dd>
@@ -184,6 +188,33 @@
                     <div class="admin-card" id="prolonger">
                         <h5><i class="far fa-clock text-muted me-1"></i> Prolonger le séjour</h5>
                         <p class="text-muted small">À la demande du client, même avant l'heure de sortie. La formule reste <x-admin::mode-badge :mode="$affectation->pricing_mode" :until="$affectation->stay_until" /> ; le supplément peut être encaissé maintenant ou rester dû.</p>
+                        @if ($affectation->pricing_mode->isNegotiated())
+                            {{-- « Tarif négocié » (2026-12-05): a new agreed departure and the agreed supplement. --}}
+                            <form method="POST" action="{{ route('admin.affectations.extend', $affectation) }}">
+                                @csrf
+                                <div class="row g-3">
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="extend-check-out">Nouvelle sortie convenue</label>
+                                        <input type="datetime-local" class="form-control @error('new_check_out') is-invalid @enderror" id="extend-check-out" name="new_check_out" value="{{ old('new_check_out') }}" min="{{ $affectation->check_out->format('Y-m-d\TH:i') }}" required>
+                                        @error('new_check_out')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="extend-supplement">Supplément convenu (FCFA)</label>
+                                        <input type="text" inputmode="numeric" class="form-control @error('supplement') is-invalid @enderror" id="extend-supplement" name="supplement" value="{{ old('supplement') }}" data-money required>
+                                        @error('supplement')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-12 small text-muted">Sortie actuelle : <strong class="text-body">{{ $affectation->check_out->format('d/m/Y à H\hi') }}</strong> — prix convenu actuel : <strong class="text-body">{{ number_format((float) $affectation->unit_rate, 0, ',', ' ') }} FCFA</strong></div>
+                                </div>
+                                @can('payments.create')
+                                    <div class="assign-pay mt-3">
+                                        <div class="assign-pay__label">Encaissement <span class="text-muted fw-normal">— facultatif : laissez vide pour le régler plus tard</span></div>
+                                        @include('admin.payments._lines', ['due' => null, 'required' => false, 'full' => false, 'cashReceivedRequired' => true,
+                                            'sharedReceived' => true, 'idPrefix' => 'extend'])
+                                    </div>
+                                @endcan
+                                <button type="submit" class="btn btn-primary mt-3"><i class="far fa-clock"></i> Prolonger</button>
+                            </form>
+                        @else
                         <form method="POST" action="{{ route('admin.affectations.extend', $affectation) }}"
                             data-extend-form
                             data-quotes="{{ json_encode((object) $extensionQuotes) }}"
@@ -218,6 +249,7 @@
                             </div>
                             <button type="submit" class="btn btn-primary mt-3"><i class="far fa-clock"></i> Prolonger</button>
                         </form>
+                        @endif
                     </div>
                 @endcan
             @else

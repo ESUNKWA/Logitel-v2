@@ -7,6 +7,7 @@ use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\SpecialRate;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Validator;
 
 /**
@@ -34,10 +35,38 @@ class AffectationExtensionRequest extends FormRequest
      */
     public function rules(): array
     {
+        // « Tarif négocié » (2026-12-05): a new agreed departure and the agreed supplement.
+        if ($this->isNegotiated()) {
+            return [
+                'new_check_out' => ['required', 'date'],
+                'supplement' => ['required', 'numeric', 'min:0', 'max:100000000'],
+                ...$this->paymentLineRules(required: false),
+            ];
+        }
+
         return [
             'extra' => ['required', 'integer', 'min:1', 'max:365'],
             ...$this->paymentLineRules(required: false),
         ];
+    }
+
+    public function isNegotiated(): bool
+    {
+        $stay = $this->route('affectation');
+
+        return $stay instanceof Reservation && $stay->pricing_mode?->isNegotiated() === true;
+    }
+
+    /** The new agreed departure (minutes precision). */
+    public function newCheckOut(): Carbon
+    {
+        return Carbon::parse((string) $this->input('new_check_out'))->second(0);
+    }
+
+    /** The agreed price once extended: the current one + the supplement. */
+    public function newNegotiatedPrice(): string
+    {
+        return bcadd((string) $this->route('affectation')->unit_rate, (string) $this->input('supplement'), 2);
     }
 
     public function after(): array
@@ -45,6 +74,12 @@ class AffectationExtensionRequest extends FormRequest
         return [
             function (Validator $validator) {
                 $stay = $this->route('affectation');
+
+                if ($stay instanceof Reservation && $this->isNegotiated()) {
+                    $this->checkNegotiatedExtension($validator, $stay);
+
+                    return;
+                }
 
                 if (! $stay instanceof Reservation || $validator->errors()->has('extra')) {
                     return;
@@ -85,6 +120,39 @@ class AffectationExtensionRequest extends FormRequest
     }
 
     /** Read from the input (already checked as an integer): also used inside after(). */
+    private function checkNegotiatedExtension(Validator $validator, Reservation $stay): void
+    {
+        if ($validator->errors()->hasAny(['new_check_out', 'supplement'])) {
+            return;
+        }
+
+        $end = $this->newCheckOut();
+        if ($end->lte($stay->check_out)) {
+            $validator->errors()->add('new_check_out', 'La nouvelle sortie doit être après la sortie actuelle ('.$stay->check_out->format('d/m/Y à H\hi').').');
+
+            return;
+        }
+        if ($end->gt($stay->check_in->copy()->addDays(365))) {
+            $validator->errors()->add('new_check_out', 'Un séjour ne peut pas dépasser 365 jours.');
+
+            return;
+        }
+        $error = Room::find($stay->room_id)?->availabilityError($stay->check_in, $end, $stay->id);
+        if ($error) {
+            $validator->errors()->add('new_check_out', 'Impossible de prolonger jusqu\'au '.$end->format('d/m/Y à H\hi').' : '.lcfirst($error));
+
+            return;
+        }
+
+        $subtotal = $this->newNegotiatedPrice();
+        $total = bcsub($subtotal, Reservation::discountFor($subtotal, $stay->discount_type, (string) ($stay->discount_value ?? '0')), 2);
+        $paid = $stay->invoice?->amountPaid() ?? '0';
+        if ((array) $this->input('payments', []) !== []) {
+            $this->checkNotAboveDue($validator, bcsub($total, $paid, 2));
+            $this->checkCashReceivedEntered($validator);
+        }
+    }
+
     public function newDuration(): int
     {
         return (int) $this->route('affectation')->duration + (int) $this->input('extra');
@@ -113,6 +181,6 @@ class AffectationExtensionRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['extra' => 'prolongation', ...$this->paymentLineAttributes()];
+        return ['extra' => 'prolongation', 'new_check_out' => 'nouvelle sortie', 'supplement' => 'supplément', ...$this->paymentLineAttributes()];
     }
 }

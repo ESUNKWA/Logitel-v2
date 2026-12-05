@@ -5,7 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Enums\PricingMode;
 use App\Models\SpecialRate;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Rule;
 
 /**
  * A forfait (Configuration → Tarifs spéciaux): mode, duration, fixed price, room types, and
@@ -26,7 +26,7 @@ class SpecialRateRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'pricing_mode' => ['required', new Enum(PricingMode::class)],
+            'pricing_mode' => ['required', Rule::in(array_column(PricingMode::rated(), 'value'))], // the price grid's formulas (no forfait on « Tarif négocié »)
             'duration' => ['required', 'integer', 'min:1', 'max:365'],
             'forfait_price' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'all_room_types' => ['boolean'],

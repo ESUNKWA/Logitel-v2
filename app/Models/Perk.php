@@ -74,6 +74,11 @@ class Perk extends Model
 
     public function appliesToMode(PricingMode $mode): bool
     {
+        // « Tarif négocié »: what is included is part of the agreement (2026-12-05).
+        if ($mode->isNegotiated()) {
+            return false;
+        }
+
         return empty($this->modes) || in_array($mode->value, $this->modes, true);
     }
 
@@ -131,7 +136,7 @@ class Perk extends Model
         $menus = [];
 
         foreach ($roomTypes as $type) {
-            foreach (PricingMode::cases() as $mode) {
+            foreach (PricingMode::rated() as $mode) {
                 $labels = $perks->filter(fn (self $perk) => $perk->appliesToRoomType($type->id) && $perk->appliesToMode($mode))
                     ->pluck('label')->values()->all();
                 if ($labels !== []) {

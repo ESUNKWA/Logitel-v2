@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Throwable;
@@ -190,7 +191,7 @@ class AffectationController extends Controller
         return view('admin.affectations.show', [
             'affectation' => $affectation,
             'forfaits' => $forfaits,
-            'extensionQuotes' => $affectation->status === ReservationStatus::Enregistree ? $this->extensionQuotes($affectation, $forfaits) : [],
+            'extensionQuotes' => $affectation->status === ReservationStatus::Enregistree && ! $affectation->pricing_mode->isNegotiated() ? $this->extensionQuotes($affectation, $forfaits) : [],
         ]);
     }
 
@@ -237,6 +238,21 @@ class AffectationController extends Controller
 
         $before = (float) $affectation->total_amount;
 
+        // « Tarif négocié »: a new agreed departure and price (the current one + the supplement).
+        if ($request->isNegotiated()) {
+            $payments = DB::transaction(function () use ($request, $affectation) {
+                $end = $request->newCheckOut();
+                Room::lockAvailable($affectation->room_id, $affectation->check_in, $end, $affectation->id, 'new_check_out');
+                $affectation->update(['check_out' => $end, 'unit_rate' => $request->newNegotiatedPrice()]);
+
+                return $request->paymentLines() !== []
+                    ? $affectation->invoice->refresh()->settle($request->paymentLines(), now(), 'Prolongation')
+                    : collect();
+            });
+
+            return $this->extended($affectation, $before, $payments, 'Séjour négocié prolongé');
+        }
+
         $payments = DB::transaction(function () use ($request, $affectation) {
             $duration = $request->newDuration();
             [, $end] = $affectation->pricing_mode->resolve($affectation->check_in, $duration, null, $affectation->stay_until);
@@ -250,6 +266,17 @@ class AffectationController extends Controller
                 : collect();
         });
 
+        return $this->extended($affectation, $before, $payments, 'Séjour prolongé de '.$affectation->pricing_mode->durationLabel((int) $request->validated('extra')));
+    }
+
+    /**
+     * After an extension: back to the stay, its receipt offered, with the new departure, the
+     * supplement and what was cashed.
+     *
+     * @param  Collection<int, Payment>  $payments
+     */
+    private function extended(Reservation $affectation, float $before, Collection $payments, string $what): RedirectResponse
+    {
         $cashed = (float) $payments->sum('amount');
         $change = (float) $payments->sum('change_given');
         $remaining = (float) $affectation->invoice->refresh()->remainingAmount();
@@ -258,7 +285,7 @@ class AffectationController extends Controller
         return redirect()
             ->route('admin.affectations.show', $affectation)
             ->with('receipt', $affectation->id)
-            ->with('status', 'Séjour prolongé de '.$affectation->pricing_mode->durationLabel((int) $request->validated('extra'))
+            ->with('status', $what
                 .' : sortie le '.$affectation->check_out->format('d/m/Y à H\hi')
                 .', supplément '.$fcfa((float) $affectation->total_amount - $before).' FCFA.'
                 .($cashed > 0 ? ' Encaissé : '.$fcfa($cashed).' FCFA.' : '')
@@ -273,7 +300,7 @@ class AffectationController extends Controller
         // Lock the room and re-check before extending; the model re-derives check_out and total
         // and re-bills the invoice.
         DB::transaction(function () use ($request, $affectation) {
-            [, $end] = $affectation->pricing_mode->resolve($affectation->check_in, (int) $request->validated('duration'), null, $affectation->stay_until);
+            $end = $affectation->plannedEnd((int) $request->validated('duration'));
             Room::lockAvailable($affectation->room_id, $affectation->check_in, $end, $affectation->id, 'duration');
 
             $affectation->update($request->stayAttributes());

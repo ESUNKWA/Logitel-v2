@@ -61,7 +61,11 @@
                 <div class="row"><span>Forfait {{ $reservation->pricing_mode->durationLabel($reservation->duration, $reservation->stay_until) }}</span><span>{{ $fcfa($reservation->special_price) }}</span></div>
                 <div class="row sub"><span>au lieu de {{ $fcfa($reservation->normalSubtotal()) }} ({{ $reservation->special_rate_name }})</span><span></span></div>
             @else
+                @if ($reservation->pricing_mode->isNegotiated())
+                    <div class="row"><span>Tarif négocié</span><span>{{ $fcfa($reservation->unit_rate) }}</span></div>
+                @else
                 <div class="row"><span>{{ $reservation->pricing_mode->durationLabel($reservation->duration, $reservation->stay_until) }} × {{ $fcfa($reservation->unit_rate) }}</span><span></span></div>
+                @endif
             @endif
             @if ($reservation->hasDiscount())
                 <div class="row"><span>Sous-total</span><span>{{ $fcfa($reservation->subtotal()) }}</span></div>

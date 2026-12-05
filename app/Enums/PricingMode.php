@@ -8,7 +8,9 @@ use Illuminate\Support\Carbon;
 
 /**
  * How a stay is billed — one mode per room type rate (see config/hotel.php for the windows).
- * The departure time is always derived from the arrival + mode + duration, never entered.
+ * The departure time is derived from the arrival + mode + duration, never entered — except for
+ * « Tarif négocié » (client request, 2026-12-05): no room type rate, the réception agrees the
+ * price and the departure time with the guest (a single forfait: duration 1, unit_rate = price).
  */
 enum PricingMode: string
 {
@@ -16,6 +18,23 @@ enum PricingMode: string
     case Journee = 'journee';
     case Nuitee = 'nuitee';
     case Sejour = 'sejour';
+    case Negocie = 'negocie';
+
+    /**
+     * The four formulas of the room types' price grid — every list of rates, forfaits, perks and
+     * the réservation / guest-request forms use these; « Tarif négocié » has no rate.
+     *
+     * @return list<self>
+     */
+    public static function rated(): array
+    {
+        return [self::Heure, self::Journee, self::Nuitee, self::Sejour];
+    }
+
+    public function isNegotiated(): bool
+    {
+        return $this === self::Negocie;
+    }
 
     /**
      * The only formula the public website mentions (client decision, 2026-10-19: for
@@ -36,6 +55,7 @@ enum PricingMode: string
             self::Journee => 'Journée ('.self::dayHours().' h)',
             self::Nuitee => 'Nuitée',
             self::Sejour => $stayUntil ? "Séjour (jusqu'à ".self::clock($stayUntil).')' : 'Séjour ('.self::stayHours().' h)',
+            self::Negocie => 'Tarif négocié',
         };
     }
 
@@ -62,6 +82,10 @@ enum PricingMode: string
     {
         $plural = $duration > 1;
 
+        if ($this === self::Negocie) {
+            return 'Séjour au tarif négocié';
+        }
+
         return $duration.' '.match ($this) {
             self::Heure => $plural ? 'heures' : 'heure',
             self::Journee => $plural ? 'journées' : 'journée',
@@ -69,6 +93,7 @@ enum PricingMode: string
             self::Sejour => $stayUntil
                 ? ($plural ? 'séjours' : 'séjour').' (sortie à '.self::clock($stayUntil).')'
                 : ($plural ? 'périodes' : 'période').' de '.self::stayHours().' h',
+            self::Negocie => 'séjour au tarif négocié',
         };
     }
 
@@ -82,6 +107,7 @@ enum PricingMode: string
             self::Journee => 'journées ('.self::dayHours().' h)',
             self::Nuitee => 'nuits',
             self::Sejour => $stayUntil ? 'séjours (sortie à '.self::clock($stayUntil).')' : 'périodes de '.self::stayHours().' h',
+            self::Negocie => 'séjour (tarif négocié)',
         };
     }
 
@@ -96,6 +122,7 @@ enum PricingMode: string
             self::Journee => 'fa-sun',
             self::Nuitee => 'fa-moon',
             self::Sejour => 'fa-calendar-alt',
+            self::Negocie => 'fa-handshake',
         };
     }
 
@@ -109,28 +136,35 @@ enum PricingMode: string
             self::Journee => '/ journée',
             self::Nuitee => '/ nuit',
             self::Sejour => $stayUntil ? '/ séjour' : '/ '.self::stayHours().' h',
+            self::Negocie => 'pour le séjour',
         };
     }
 
     /**
-     * The room type column holding this mode's rate.
+     * The room type column holding this mode's rate (none for « Tarif négocié »).
      */
-    public function rateAttribute(): string
+    public function rateAttribute(): ?string
     {
         return match ($this) {
             self::Heure => 'hourly_rate',
             self::Journee => 'day_rate',
             self::Nuitee => 'night_rate',
             self::Sejour => 'stay_rate',
+            self::Negocie => null,
         };
     }
 
     /**
-     * The room type's rate for this mode, or null when the type doesn't offer it.
+     * The room type's rate for this mode, or null when the type doesn't offer it — always null
+     * for « Tarif négocié », so every rate-driven list and form leaves it out.
      */
     public function rateFor(?RoomType $roomType): ?string
     {
-        $rate = $roomType?->{$this->rateAttribute()};
+        $attribute = $this->rateAttribute();
+        if ($attribute === null) {
+            return null;
+        }
+        $rate = $roomType?->{$attribute};
 
         return $rate === null ? null : (string) $rate;
     }
@@ -167,6 +201,8 @@ enum PricingMode: string
                 ? $start->copy()->startOfDay()->addDays($duration)->setTimeFromTimeString($stayUntil)
                 : $start->copy()->addHours($duration * self::stayHours()),
             self::Nuitee => self::nightOf($start)->addDays($duration)->setTimeFromTimeString(config('hotel.night.until')),
+            // Never computed: the agreed departure is entered (resolve()). Fallback only.
+            self::Negocie => $start->copy()->addHours(max(1, $duration)),
         };
     }
 
@@ -186,6 +222,7 @@ enum PricingMode: string
                 ? (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) + ($end->format('H:i') > substr($stayUntil, 0, 5) ? 1 : 0)
                 : (int) ceil($start->diffInMinutes($end) / (60 * self::stayHours())),
             self::Nuitee => (int) self::nightOf($start)->diffInDays($end->copy()->startOfDay()),
+            self::Negocie => 1,
         };
 
         return max(1, $duration);
@@ -200,6 +237,14 @@ enum PricingMode: string
     public function resolve(CarbonInterface $arrival, ?int $duration, ?CarbonInterface $departure = null, ?string $stayUntil = null): array
     {
         $start = $this->start($arrival);
+
+        // « Tarif négocié »: the agreed departure (minutes precision) as it is, one forfait.
+        if ($this === self::Negocie) {
+            $end = $departure ? Carbon::instance($departure)->second(0) : null;
+
+            return [$start, $end && $end->gt($start) ? $end : $this->end($start, 1), 1];
+        }
+
         $stayUntil = $this === self::Sejour ? $stayUntil : null;
 
         if (! $duration && $departure) {
