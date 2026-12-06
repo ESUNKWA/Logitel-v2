@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * « Prise de service » by periods (client request, 2026-11-25), for a receptionist
+ * « Prise de service » (client request, 2026-11-25; the last receptionist of the day gets the
+ * whole day since 2026-12-06 — DutyShift), for a receptionist
  * (User::takesDuty()) opening a page:
  * - nobody on duty → she takes the service automatically (no click), and works;
  * - she is on duty → nothing;

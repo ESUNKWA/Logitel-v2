@@ -15,7 +15,7 @@
     <div class="admin-page-header">
         <div>
             <h1>Prises de service</h1>
-            <div class="dash-subtitle">Une réceptionniste de service à la fois, chacune ses ventes : chaque encaissement et chaque affectation revient à celle qui était de service à ce moment-là, même saisi par une collègue ou par vous. Plusieurs relèves par jour sont possibles. Vous pouvez corriger la réceptionniste d'une période, désigner celle d'une journée sans période, ou terminer un service resté ouvert.</div>
+            <div class="dash-subtitle">Une réceptionniste de service à la fois. Toutes les ventes de la journée ({{ \App\Enums\PricingMode::clock(config('hotel.business_day_start', '06:00')) }} → veille de la suivante) reviennent à la dernière réceptionniste qui a pris le service ce jour-là, même saisies par une collègue ou par vous : à chaque relève, la suivante reprend la caisse de la journée. Vous pouvez corriger la réceptionniste d'une période, désigner celle d'une journée sans période, ou terminer un service resté ouvert.</div>
         </div>
         <div>
             @if ($current)
@@ -79,7 +79,7 @@
                                 @if ($receptionists->isNotEmpty())
                                     <div class="duty-actions__group">
                                         <form method="POST" action="{{ route('admin.duty.reassign', $shift) }}" class="duty-assign"
-                                            data-confirm="Toutes les ventes de la période du {{ $shift->started_at->format('d/m/Y à H\hi') }} seront attribuées à la réceptionniste choisie. Continuer ?"
+                                            data-confirm="La réceptionniste choisie remplacera celle de la période du {{ $shift->started_at->format('d/m/Y à H\hi') }}. Si c'est la dernière période de la journée, toutes les ventes de la journée lui seront attribuées. Continuer ?"
                                             data-confirm-button="Oui, attribuer">
                                             @csrf
                                             {!! $receptionistSelect('Réceptionniste de la période du '.$shift->started_at->format('d/m/Y H\hi'), $shift->user_id) !!}

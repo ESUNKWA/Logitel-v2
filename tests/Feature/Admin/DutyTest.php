@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Payment;
 use App\Models\Reservation;
+use App\Models\Role;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\User;
@@ -19,12 +20,14 @@ use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
- * « Prise de service » by periods (client request, 2026-11-25): one receptionist on duty at a
- * time, each with her own sales — the Gérant alone, one team or several teams a day. Taken
- * automatically when nobody is on duty, relief after confirmation, « renfort » (her sales go to
- * the colleague on duty), end of service (button or at log-out). Every sale is attributed to
- * whoever is on duty when it is recorded, while « saisi par » keeps who typed it. The Gérant
- * never takes it; he corrects periods, designates a day without any and ends a forgotten one.
+ * « Prise de service »: one receptionist on duty at a time (periods kept), and every sale of the
+ * business day (06:00 → 05:59) goes to the LAST receptionist who took the service that day
+ * (client request, 2026-12-06): taking over, she gets what her colleague cashed since 06:00 and
+ * is told how much (to be handed the cash). Taken automatically when nobody is on duty, relief
+ * after confirmation, « renfort » (her sales go to the colleague on duty), end of service (button
+ * or at log-out). « Saisi par » keeps who typed each sale. The Gérant never takes it; he corrects
+ * periods (the last one of a day carries the day), designates a day without any and ends a
+ * forgotten one. Waitresses keep their own till.
  */
 class DutyTest extends TestCase
 {
@@ -49,13 +52,13 @@ class DutyTest extends TestCase
         $this->manager = User::factory()->simpleUi()->create(['name' => 'Le Gérant']);
     }
 
-    /** An affectation (2 h, 6 000 F paid by Wave) made from the board by `$by`. */
-    private function sell(User $by): Reservation
+    /** An affectation (2 h, 6 000 F paid by Wave, or in cash) made from the board by `$by`. */
+    private function sell(User $by, bool $cash = false): Reservation
     {
         $room = Room::factory()->create(['room_type_id' => $this->type->id, 'status' => RoomStatus::Disponible]);
         $this->actingAs($by)->post("/admin/rooms/{$room->id}/assign", [
             'pricing_mode' => 'heure', 'duration' => 2, 'adults' => 1, 'children' => 0,
-            'payments' => [['method' => 'wave', 'amount' => 6000]],
+            'payments' => [$cash ? ['method' => 'especes', 'amount' => 6000, 'received' => 6000] : ['method' => 'wave', 'amount' => 6000]],
         ])->assertSessionHasNoErrors();
 
         return Reservation::query()->where('room_id', $room->id)->sole();
@@ -104,7 +107,7 @@ class DutyTest extends TestCase
 
     // ---- Relief -----------------------------------------------------------------------------
 
-    public function test_a_colleague_arriving_is_asked_to_take_over_and_the_sales_split(): void
+    public function test_a_colleague_arriving_is_asked_to_take_over_and_gets_the_whole_day(): void
     {
         $this->travelTo('2026-10-08 07:00:00');
         $this->actingAs($this->awa)->get('/admin')->assertOk(); // Awa on duty from 07:00
@@ -119,7 +122,7 @@ class DutyTest extends TestCase
             ->assertSee('Oui, je prends la relève')->assertSee('Non, je viens en renfort');
 
         $this->post(route('admin.duty.take'))->assertRedirect(route('admin.dashboard'))
-            ->assertSessionHas('status', 'Vous avez pris la relève de Awa Sortante à 19h00 : vos encaissements vous sont attribués à partir de maintenant.');
+            ->assertSessionHas('status', 'Vous avez pris la relève de Awa Sortante à 19h00 : les encaissements de la journée vous sont attribués. Vous reprenez 6 000 FCFA encaissés depuis 06h00 (par Awa Sortante, sans espèces).');
         $byFatou = $this->sell($this->fatou);
         $byManager = $this->sell($this->manager);
 
@@ -128,16 +131,70 @@ class DutyTest extends TestCase
         $this->assertSame($this->fatou->id, $awaShift->ended_by);
         $this->assertTrue($fatouShift->isOpen());
 
-        // Each her own sales, in the same business day.
-        $this->assertSame($this->awa->id, $this->attributee($byAwa));
+        // The whole business day is hers now, Awa's sale included (who typed it is kept).
+        $this->assertSame($this->fatou->id, $this->attributee($byAwa));
+        $this->assertSame($this->fatou->id, $byAwa->fresh()->attributed_to);
+        $this->assertSame($this->awa->id, $byAwa->invoice->payments()->sole()->created_by);
         $this->assertSame($this->fatou->id, $this->attributee($byFatou));
         $this->assertSame($this->fatou->id, $this->attributee($byManager));
         [$from, $to] = [Carbon::parse('2026-10-08 06:00'), Carbon::parse('2026-10-09 06:00')];
-        $this->assertSame(6000.0, FinanceStats::cashBetween($from, $to, $this->awa->id));
-        $this->assertSame(12000.0, FinanceStats::cashBetween($from, $to, $this->fatou->id));
+        $this->assertSame(0.0, FinanceStats::cashBetween($from, $to, $this->awa->id));
+        $this->assertSame(18000.0, FinanceStats::cashBetween($from, $to, $this->fatou->id));
 
         // Awa coming back on a page is now asked in turn.
         $this->actingAs($this->awa)->get('/admin')->assertRedirect(route('admin.duty.show'));
+    }
+
+    public function test_taking_over_she_is_told_the_cash_to_be_handed_and_the_first_one_coming_back_takes_it_all_again(): void
+    {
+        $this->travelTo('2026-10-08 07:00:00');
+        $this->actingAs($this->awa)->get('/admin');
+        $cash = $this->sell($this->awa, cash: true);
+        $wave = $this->sell($this->awa);
+
+        $this->travelTo('2026-10-08 12:00:00');
+        $this->actingAs($this->fatou)->post(route('admin.duty.take'))
+            ->assertSessionHas('status', 'Vous avez pris la relève de Awa Sortante à 12h00 : les encaissements de la journée vous sont attribués. Vous reprenez 12 000 FCFA encaissés depuis 06h00, dont 6 000 FCFA en espèces à vous faire remettre par Awa Sortante.');
+        $byFatou = $this->sell($this->fatou, cash: true);
+
+        // Awa back at 15:00 takes the service again: the whole day is hers again — Fatou holds
+        // the day's till (Awa's cash handed at 12:00 + her own).
+        $this->travelTo('2026-10-08 15:00:00');
+        $this->actingAs($this->awa)->post(route('admin.duty.take'))
+            ->assertSessionHas('status', 'Vous avez pris la relève de Fatou Du Jour à 15h00 : les encaissements de la journée vous sont attribués. Vous reprenez 18 000 FCFA encaissés depuis 06h00, dont 12 000 FCFA en espèces à vous faire remettre par Fatou Du Jour.');
+        foreach ([$cash, $wave, $byFatou] as $sale) {
+            $this->assertSame($this->awa->id, $this->attributee($sale));
+        }
+        $this->assertSame(3, DutyShift::count()); // every period kept for the record
+    }
+
+    public function test_after_a_finished_service_the_next_one_is_told_what_she_takes_over(): void
+    {
+        $this->travelTo('2026-10-08 07:00:00');
+        $this->actingAs($this->awa)->get('/admin');
+        $this->sell($this->awa, cash: true);
+        $this->travelTo('2026-10-08 14:00:00');
+        $this->post(route('admin.duty.end'))
+            ->assertSessionHas('status', 'Votre service est terminé. La prochaine réceptionniste prendra le service à sa connexion.');
+
+        $this->travelTo('2026-10-08 14:10:00');
+        $this->actingAs($this->fatou)->get('/admin')->assertOk()
+            ->assertSee('Vous êtes de service depuis 14h10 : les encaissements de la journée vous sont attribués. Vous reprenez 6 000 FCFA encaissés depuis 06h00, dont 6 000 FCFA en espèces à vous faire remettre par Awa Sortante.');
+    }
+
+    public function test_a_waitress_keeps_her_own_till_when_the_receptionist_changes(): void
+    {
+        $this->travelTo('2026-10-08 07:00:00');
+        $this->actingAs($this->awa)->get('/admin');
+        $waiter = User::factory()->create(['name' => 'Serveuse', 'role_id' => Role::query()->where('slug', 'serveur')->value('id')]);
+        $this->assertTrue($waiter->keepsOwnTill());
+        $hers = $this->sell($this->awa)->invoice->payments()->sole();
+        $hers->forceFill(['created_by' => $waiter->id, 'attributed_to' => $waiter->id])->saveQuietly();
+
+        $this->travelTo('2026-10-08 19:00:00');
+        $this->actingAs($this->fatou)->post(route('admin.duty.take'))
+            ->assertSessionHas('status', 'Vous avez pris la relève de Awa Sortante à 19h00 : les encaissements de la journée vous sont attribués.');
+        $this->assertSame($waiter->id, $hers->fresh()->attributed_to);
     }
 
     public function test_reinforcement_works_without_relieving_and_her_sales_go_to_the_colleague(): void
@@ -163,6 +220,8 @@ class DutyTest extends TestCase
     {
         $this->travelTo('2026-10-08 19:00:00');
         $this->actingAs($this->awa)->get('/admin');
+        $this->travelTo('2026-10-08 23:00:00');
+        $lastEvening = $this->sell($this->awa);
 
         // 06:30: new business day, Awa still at the desk — no prompt, still hers.
         $this->travelTo('2026-10-09 06:30:00');
@@ -170,10 +229,11 @@ class DutyTest extends TestCase
         $sale = $this->sell($this->awa);
         $this->assertSame($this->awa->id, $this->attributee($sale));
 
-        // 07:00: Fatou takes over.
+        // 07:00: Fatou takes over — the new day is hers from 06:00; the previous day stays Awa's.
         $this->travelTo('2026-10-09 07:00:00');
         $this->actingAs($this->fatou)->post(route('admin.duty.take'));
-        $this->assertSame($this->awa->id, $this->attributee($sale));
+        $this->assertSame($this->fatou->id, $this->attributee($sale));
+        $this->assertSame($this->awa->id, $this->attributee($lastEvening));
         $this->assertSame($this->fatou->id, $this->attributee($this->sell($this->manager)));
         $this->assertSame(2, DutyShift::count());
     }
@@ -247,7 +307,8 @@ class DutyTest extends TestCase
         $this->travelTo('2026-10-08 14:00:00');
         $this->actingAs($this->fatou)->get('/admin');
 
-        $this->assertSame($this->awa->id, $this->attributee($byAwa));
+        // Same business day: Fatou, the last one, gets the whole day.
+        $this->assertSame($this->fatou->id, $this->attributee($byAwa));
         $this->assertSame($this->fatou->id, $this->attributee($inGap));
 
         // The previous business day's unattended sales stay their author's.
@@ -298,8 +359,16 @@ class DutyTest extends TestCase
 
         // Today's: whoever is on duty when recorded.
         $this->assertSame($this->fatou->id, $record('2026-10-08')->attributed_to);
+        // One recorded while Awa was on duty follows the day to the last receptionist.
+        $this->travelTo('2026-10-09 08:00:00');
+        $this->actingAs($this->awa)->post(route('admin.duty.take'));
+        $morning = $record('2026-10-09');
+        $this->assertSame($this->awa->id, $morning->attributed_to);
+        $this->travelTo('2026-10-09 13:00:00');
+        $this->actingAs($this->fatou)->post(route('admin.duty.take'));
+        $this->assertSame($this->fatou->id, $morning->fresh()->attributed_to);
         // A past date: the last period of that date (client decision).
-        $this->travelTo('2026-10-10 10:00:00');
+        $this->travelTo('2026-10-11 10:00:00');
         $this->assertSame($this->fatou->id, $record('2026-10-08')->attributed_to);
         // A date without any period: its author.
         $this->assertSame($this->manager->id, $record('2026-10-05')->attributed_to);
@@ -333,15 +402,22 @@ class DutyTest extends TestCase
             ->assertSeeInOrder(['Awa Sortante', '08/10 07h00', '08/10 19h00', 'relève : Fatou Du Jour', '6 000 F', 'Fatou Du Jour', 'en cours'])
             ->assertSee('Terminer ce service');
 
-        $this->post(route('admin.duty.reassign', $awaShift), ['user_id' => $this->fatou->id])
-            ->assertSessionHas('status', 'Fatou Du Jour est la réceptionniste de la période du 08/10/2026 à 07h00 au 08/10/2026 à 19h00 : toutes les ventes de cette période lui sont attribuées.');
-
+        // Not the last period of the day: the day stays with the one who took over.
+        $mariam = User::factory()->reception()->create(['name' => 'Mariam']);
+        $this->post(route('admin.duty.reassign', $awaShift), ['user_id' => $mariam->id])
+            ->assertSessionHas('status', 'Mariam est la réceptionniste de la période du 08/10/2026 à 07h00 au 08/10/2026 à 19h00. Une collègue a pris le service après elle dans la journée : les ventes de la journée restent à cette collègue.');
         $awaShift->refresh();
-        $this->assertSame($this->fatou->id, $awaShift->user_id);
+        $this->assertSame($mariam->id, $awaShift->user_id);
         $this->assertSame($this->manager->id, $awaShift->assigned_by);
         $this->assertSame($this->fatou->id, $this->attributee($sale));
-        $this->assertSame($this->fatou->id, $sale->fresh()->attributed_to);
         $this->get(route('admin.duty.index'))->assertSee('désignée par Le Gérant');
+
+        // The last period carries the whole day.
+        $fatouShift = DutyShift::query()->orderByDesc('started_at')->firstOrFail();
+        $this->post(route('admin.duty.reassign', $fatouShift), ['user_id' => $this->awa->id])
+            ->assertSessionHas('status', 'Awa Sortante est la réceptionniste de la période du 08/10/2026 à 19h00 (en cours) : toutes les ventes de la journée lui sont attribuées.');
+        $this->assertSame($this->awa->id, $this->attributee($sale));
+        $this->assertSame($this->awa->id, $sale->fresh()->attributed_to);
     }
 
     public function test_the_manager_designates_a_past_day_without_any_period(): void
@@ -360,7 +436,7 @@ class DutyTest extends TestCase
 
         // A day that has periods is corrected period by period.
         $this->post(route('admin.duty.assign'), ['business_date' => '2026-10-07', 'user_id' => $this->fatou->id])
-            ->assertSessionHasErrors(['business_date' => 'Cette journée a déjà des périodes de service : corrigez la réceptionniste de la période concernée.']);
+            ->assertSessionHasErrors(['business_date' => 'Cette journée a déjà des périodes de service : corrigez la réceptionniste de sa dernière période.']);
         $this->assertSame(1, DutyShift::count());
     }
 

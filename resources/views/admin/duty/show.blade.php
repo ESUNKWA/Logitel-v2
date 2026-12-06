@@ -23,9 +23,9 @@
                     </form>
                 </div>
             @elseif ($current)
-                {{-- Relief with confirmation (client request, 2026-11-25). --}}
+                {{-- Relief with confirmation (client request, 2026-11-25); the last one gets the day (2026-12-06). --}}
                 <p class="duty-take__day"><strong>{{ $current->user?->name }}</strong> est de service depuis le <strong>{{ $current->started_at->format('d/m à H\hi') }}</strong>.</p>
-                <p>Si vous la remplacez, son service se termine maintenant et <strong>vos encaissements vous sont attribués à partir de maintenant</strong>. Les siens restent les siens.</p>
+                <p>Si vous la remplacez, son service se termine maintenant et <strong>toutes les ventes de la journée vous sont attribuées</strong>, y compris les siennes : elle vous remet sa caisse.</p>
                 <form method="POST" action="{{ route('admin.duty.take') }}">
                     @csrf
                     <button type="submit" class="btn btn-primary btn-lg w-100"><i class="far fa-user-clock"></i> Oui, je prends la relève</button>
@@ -39,7 +39,7 @@
                     <p class="small text-muted mt-2 mb-0">{{ $current->user?->name }} reste alors de service : vos encaissements lui sont attribués.</p>
                 </div>
             @else
-                <p>Personne n'est de service. Prenez votre service : <strong>vos encaissements vous seront attribués</strong>, ainsi que ceux faits depuis le début de la journée quand personne n'était de service.</p>
+                <p>Personne n'est de service. Prenez votre service : <strong>toutes les ventes de la journée vous seront attribuées</strong>, y compris celles faites avant votre arrivée.</p>
                 <form method="POST" action="{{ route('admin.duty.take') }}">
                     @csrf
                     <button type="submit" class="btn btn-primary btn-lg w-100"><i class="far fa-user-clock"></i> Je prends mon service</button>

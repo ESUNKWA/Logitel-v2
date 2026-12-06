@@ -259,7 +259,7 @@
                         </button>
                     @endif
                     <div class="admin-topbar__spacer"></div>
-                    {{-- Receptionist on duty now (« prise de service » by periods): her till gets every sale. --}}
+                    {{-- Receptionist on duty now (« prise de service »): her till gets every sale of the day. --}}
                     @php($dutyNow = auth()->user()?->canAny(['duty.take', 'duty.manage']) ? \App\Models\DutyShift::current() : null)
                     @php($onDutyMe = $dutyNow !== null && $dutyNow->user_id === auth()->id())
                     @canany(['duty.take', 'duty.manage'])

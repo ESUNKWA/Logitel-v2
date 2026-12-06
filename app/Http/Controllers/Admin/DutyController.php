@@ -14,12 +14,13 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * « Prise de service » by periods (client request, 2026-11-25): one receptionist on duty at a
- * time, each with her own sales (DutyShift). A receptionist takes the service automatically when
- * nobody is on duty (EnsureDutyTaken), takes over from a colleague after confirming (« Prendre la
- * relève »), or comes as reinforcement; she ends her service herself (or when logging out). The
- * Gérant sees every period, corrects a period's receptionist, designates one for a day without
- * any, and ends a period left open.
+ * « Prise de service » (DutyShift): one receptionist on duty at a time; every sale of the business
+ * day goes to the last one who took the service that day (client request, 2026-12-06). A
+ * receptionist takes the service automatically when nobody is on duty (EnsureDutyTaken), takes
+ * over from a colleague after confirming (« Prendre la relève ») — she is then told how much she
+ * takes over, to be handed the cash —, or comes as reinforcement; she ends her service herself
+ * (or when logging out). The Gérant sees every period, corrects a period's receptionist,
+ * designates one for a day without any, and ends a period left open.
  */
 class DutyController extends Controller
 {
@@ -29,10 +30,35 @@ class DutyController extends Controller
     /** The message shown when a receptionist goes on duty (automatically or by taking over). */
     public static function startedMessage(DutyShift $shift): string
     {
+        $intro = 'Vous êtes de service depuis '.$shift->started_at->format('H\hi');
+        if ($shift->takenOver['from'] !== []) {
+            return $intro.' : les encaissements de la journée vous sont attribués. '.self::takeOverSentence($shift);
+        }
+
         [$total, $count] = $shift->gap;
 
-        return 'Vous êtes de service depuis '.$shift->started_at->format('H\hi').' : vos encaissements vous sont attribués'
-            .($count > 0 ? ', dont '.number_format($total, 0, ',', ' ').' FCFA encaissés avant votre arrivée, quand personne n\'était de service.' : '.');
+        return $intro.' : vos encaissements vous sont attribués'
+            .($count > 0 ? ', dont '.self::fcfa($total).' FCFA encaissés avant votre arrivée, quand personne n\'était de service'
+                .($shift->takenOver['cash'] > 0 ? ' ('.self::fcfa($shift->takenOver['cash']).' FCFA en espèces)' : '').'.' : '.');
+    }
+
+    /**
+     * « Vous reprenez 85 000 FCFA encaissés depuis 06h00, dont 40 000 FCFA en espèces à vous faire
+     * remettre par Awa. » — the till handover (client request, 2026-12-06).
+     */
+    private static function takeOverSentence(DutyShift $shift): string
+    {
+        $taken = $shift->takenOver;
+        $from = implode(' et ', $taken['from']);
+        $since = BusinessDay::bounds(BusinessDay::dateOf($shift->started_at))[0]->format('H\hi');
+
+        return 'Vous reprenez '.self::fcfa($taken['total']).' FCFA encaissés depuis '.$since
+            .($taken['cash'] > 0 ? ', dont '.self::fcfa($taken['cash']).' FCFA en espèces à vous faire remettre par '.$from : ' (par '.$from.', sans espèces)').'.';
+    }
+
+    private static function fcfa(float $amount): string
+    {
+        return number_format($amount, 0, ',', ' ');
     }
 
     public function show(Request $request): View|RedirectResponse
@@ -57,7 +83,8 @@ class DutyController extends Controller
         $relieved = $previous && $previous->user_id !== $request->user()->id ? $previous->user?->name : null;
 
         return redirect()->route('admin.dashboard')->with('status', $relieved
-            ? 'Vous avez pris la relève de '.$relieved.' à '.$shift->started_at->format('H\hi').' : vos encaissements vous sont attribués à partir de maintenant.'
+            ? 'Vous avez pris la relève de '.$relieved.' à '.$shift->started_at->format('H\hi').' : les encaissements de la journée vous sont attribués.'
+                .($shift->takenOver['from'] !== [] ? ' '.self::takeOverSentence($shift) : '')
             : self::startedMessage($shift));
     }
 
@@ -130,7 +157,7 @@ class DutyController extends Controller
         return back()->with('status', $shift->user->name.' est la réceptionniste de la journée du '.$date->format('d/m/Y').' : toutes les ventes de cette journée lui sont attribuées.');
     }
 
-    /** The Gérant changes the receptionist of a period: every sale of the period follows. */
+    /** The Gérant changes the receptionist of a period: the last one of a day carries the whole day. */
     public function reassign(Request $request, DutyShift $shift): RedirectResponse
     {
         $data = $request->validate([
@@ -140,7 +167,10 @@ class DutyController extends Controller
         $shift->reassign(User::findOrFail($data['user_id']), $request->user());
 
         return back()->with('status', $shift->user->name.' est la réceptionniste de la période du '.$shift->started_at->format('d/m/Y à H\hi')
-            .($shift->ended_at ? ' au '.$shift->ended_at->format('d/m/Y à H\hi') : ' (en cours)').' : toutes les ventes de cette période lui sont attribuées.');
+            .($shift->ended_at ? ' au '.$shift->ended_at->format('d/m/Y à H\hi') : ' (en cours)')
+            .($shift->daysCarried() !== []
+                ? ' : toutes les ventes de la journée lui sont attribuées.'
+                : '. Une collègue a pris le service après elle dans la journée : les ventes de la journée restent à cette collègue.'));
     }
 
     /** The Gérant ends a period left open (the receptionist left without ending her service). */

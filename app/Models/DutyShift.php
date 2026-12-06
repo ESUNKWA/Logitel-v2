@@ -14,28 +14,37 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * « Prise de service » by periods (client request, 2026-11-25): one receptionist on duty at a time,
- * from `started_at` until `ended_at` (null = on duty now). Works for every hotel: the Gérant alone
- * (no period: each sale stays its author's), one team a day (one period a day) or several teams
- * (one period each, each receptionist her own sales).
+ * « Prise de service »: one receptionist on duty at a time, from `started_at` until `ended_at`
+ * (null = on duty now). The periods are kept (who was at the desk, when); the money follows the
+ * business day (06:00 → 05:59, client request 2026-12-06, back to « the receptionist of the day »):
+ * every sale of a business day goes to the LAST receptionist who took the service that day —
+ * when a colleague takes over, everything recorded since the start of the day becomes hers,
+ * including what the previous one cashed (she hands the till over). The Gérant alone (no period):
+ * each sale stays its author's. Waitresses keep their own till (User::keepsOwnTill()).
  *
  * Attribution (`attributed_to`): a payment / an affectation goes to whoever is on duty when it is
- * recorded (payments by `created_at`, stays by check-in), whoever typed it. What is recorded while
- * nobody is on duty goes to the next receptionist taking the service in the same business day
- * (the « gap »). A till expense goes to whoever is on duty when it is recorded for its own day,
- * else to the last period of its date (client decision). The Gérant corrects a period's
- * receptionist or designates one for a day without any: every sale of that window follows.
+ * recorded (payments by `created_at`, stays by check-in), whoever typed it; what is recorded while
+ * nobody is on duty stays its author's until a receptionist takes the service the same day. Till
+ * expenses follow the same rule (the last period of their date). The Gérant corrects the
+ * receptionist of a period (the last one of a day carries the whole day) or designates one for a
+ * day without any.
  */
 class DutyShift extends Model
 {
     use Audited;
 
     /**
-     * Set by start(): what was cashed while nobody was on duty and became hers [total, rows].
+     * Set by start(): what was cashed earlier in the business day and became hers — while nobody
+     * was on duty (`gap`), and in total with what her colleagues cashed (`takenOver`).
      *
      * @var array{0: float, 1: int}
      */
     public array $gap = [0.0, 0];
+
+    /**
+     * @var array{total: float, cash: float, count: int, from: list<string>}
+     */
+    public array $takenOver = ['total' => 0.0, 'cash' => 0.0, 'count' => 0, 'from' => []];
 
     protected $fillable = [
         'user_id',
@@ -160,6 +169,7 @@ class DutyShift extends Model
     /**
      * Whose till a till expense of `$businessDate`, recorded at `$recordedAt`, comes out of: the
      * receptionist on duty when it is recorded for its own day, else the last period of its date.
+     * A colleague taking over later the same day gets it (attributeWindow() re-asks with now()).
      */
     public static function expenseAttributee(CarbonInterface $businessDate, CarbonInterface $recordedAt): ?int
     {
@@ -177,8 +187,9 @@ class DutyShift extends Model
 
     /**
      * `$user` goes on duty now: nothing to do if she already is; a colleague on duty is relieved
-     * (her period ends now — the caller asked for the confirmation); when nobody was on duty, what
-     * was recorded since the last period ended (within this business day) becomes hers.
+     * (her period ends now — the caller asked for the confirmation). She becomes the receptionist
+     * of the business day: every sale recorded since its start (06:00) becomes hers — what was
+     * cashed while nobody was on duty (`gap`) and what her colleagues cashed (`takenOver`).
      */
     public static function start(User $user): self
     {
@@ -193,13 +204,13 @@ class DutyShift extends Model
                 return $mine;
             }
 
-            // Nobody on duty: the « gap » since the last period ended (this business day only).
-            $gapFrom = null;
-            if ($open->isEmpty()) {
-                [$dayStart] = BusinessDay::bounds(BusinessDay::dateOf($now));
-                $lastEnd = static::query()->where('ended_at', '<=', $now)->max('ended_at');
-                $gapFrom = $lastEnd && Carbon::parse($lastEnd)->greaterThan($dayStart) ? Carbon::parse($lastEnd) : $dayStart;
-            }
+            [$dayStart] = BusinessDay::bounds(BusinessDay::dateOf($now));
+
+            // What the day's till held before her: by whom (her colleagues on duty today) and how
+            // much — read before re-attributing it.
+            $before = static::tillPayments($dayStart, $now)->where(fn (Builder $q) => $q->whereNull('attributed_to')->orWhere('attributed_to', '!=', $user->id))
+                ->get(['id', 'amount', 'method', 'attributed_to', 'created_at']);
+            $colleagues = static::query()->overlapping($dayStart, $now)->where('user_id', '!=', $user->id)->pluck('user_id')->unique();
 
             foreach ($open as $shift) {
                 $shift->forceFill(['ended_at' => $now, 'ended_by' => $user->id])->save();
@@ -208,10 +219,18 @@ class DutyShift extends Model
             $shift = new static(['user_id' => $user->id, 'started_at' => $now]);
             $shift->save();
 
-            if ($gapFrom && $gapFrom->lessThan($now)) {
-                $gapPayments = Payment::query()->where('created_at', '>=', $gapFrom)->where('created_at', '<', $now);
-                $shift->gap = [(float) (clone $gapPayments)->sum('amount'), (clone $gapPayments)->count()];
-                static::attributeWindow($gapFrom, $now, $user->id);
+            $fromColleagues = $before->filter(fn (Payment $p) => $p->attributed_to !== null && $colleagues->contains($p->attributed_to));
+            $gap = $before->reject(fn (Payment $p) => $fromColleagues->contains($p));
+            $shift->gap = [(float) $gap->sum('amount'), $gap->count()];
+            $shift->takenOver = [
+                'total' => (float) $before->sum('amount'),
+                'cash' => (float) $before->filter(fn (Payment $p) => ($p->method?->value ?? $p->method) === 'especes')->sum('amount'),
+                'count' => $before->count(),
+                'from' => User::query()->whereIn('id', $fromColleagues->pluck('attributed_to')->unique())->orderBy('name')->pluck('name')->all(),
+            ];
+
+            if ($dayStart->lessThan($now)) {
+                static::attributeWindow($dayStart, $now, $user->id);
             }
 
             return $shift->setRelation('user', $user);
@@ -241,16 +260,58 @@ class DutyShift extends Model
     // ---- Gérant corrections ---------------------------------------------------------------
 
     /**
-     * The Gérant changes the receptionist of this period: every sale of the period follows.
+     * The Gérant changes the receptionist of this period. For each business day this period is
+     * the last of, the whole day follows (from 06:00 to the end of the period); the sales of a day
+     * a colleague took over afterwards stay with that colleague.
      */
     public function reassign(User $user, ?User $by = null): self
     {
         return DB::transaction(function () use ($user, $by) {
             $this->forceFill(['user_id' => $user->id, 'assigned_by' => $by?->id])->save();
-            static::attributeWindow($this->started_at, $this->ended_at ?? now(), $user->id);
+            foreach ($this->daysCarried() as [$from, $to]) {
+                static::attributeWindow($from, $to, $user->id);
+            }
 
             return $this->setRelation('user', $user);
         });
+    }
+
+    /**
+     * The business days this period is the last of, as windows [day start, min(day end, period
+     * end)) — the sales this period's receptionist holds.
+     *
+     * @return list<array{0: Carbon, 1: Carbon}>
+     */
+    public function daysCarried(): array
+    {
+        // An open period runs until now, included (and is never empty, even taken this very second).
+        $end = $this->ended_at ? Carbon::instance($this->ended_at) : now()->addSecond()->max($this->started_at->copy()->addSecond());
+        if (! $end->greaterThan($this->started_at)) {
+            return [];
+        }
+
+        $windows = [];
+        $day = BusinessDay::dateOf($this->started_at);
+        $lastDay = BusinessDay::dateOf($end->copy()->subSecond());
+        for (; $day->lessThanOrEqualTo($lastDay); $day = $day->copy()->addDay()) {
+            [$dayStart, $dayEnd] = BusinessDay::bounds($day);
+            $last = static::query()->overlapping($dayStart, $dayEnd)->where('started_at', '<=', now())
+                ->orderByDesc('started_at')->orderByDesc('id')->value('id');
+            if ((int) $last === (int) $this->id) {
+                $windows[] = [$dayStart, $end->lessThan($dayEnd) ? $end : $dayEnd];
+            }
+        }
+
+        return $windows;
+    }
+
+    /** The payments that go into the receptionists' till over [from, to) — never a waitress's own. */
+    private static function tillPayments(CarbonInterface $from, CarbonInterface $to): Builder
+    {
+        $ownTills = User::query()->with('role')->get()->filter->keepsOwnTill()->modelKeys();
+
+        return Payment::query()->where('created_at', '>=', $from)->where('created_at', '<', $to)
+            ->when($ownTills !== [], fn (Builder $q) => $q->where(fn (Builder $w) => $w->whereNull('created_by')->orWhereNotIn('created_by', $ownTills)));
     }
 
     /**
@@ -265,7 +326,7 @@ class DutyShift extends Model
             static::query()->orderByDesc('id')->lockForUpdate()->first();
             if (static::query()->overlapping($start, $end)->exists()) {
                 throw ValidationException::withMessages([
-                    'business_date' => 'Cette journée a déjà des périodes de service : corrigez la réceptionniste de la période concernée.',
+                    'business_date' => 'Cette journée a déjà des périodes de service : corrigez la réceptionniste de sa dernière période.',
                 ]);
             }
 
@@ -286,7 +347,7 @@ class DutyShift extends Model
      */
     private static function attributeWindow(CarbonInterface $from, CarbonInterface $to, int $userId): void
     {
-        Payment::query()->where('created_at', '>=', $from)->where('created_at', '<', $to)->update(['attributed_to' => $userId]);
+        static::tillPayments($from, $to)->update(['attributed_to' => $userId]);
         Reservation::query()->where('checked_in_at', '>=', $from)->where('checked_in_at', '<', $to)->update(['attributed_to' => $userId]);
 
         $fromDate = BusinessDay::dateOf($from)->toDateString();
@@ -296,7 +357,8 @@ class DutyShift extends Model
                 ->orWhere(fn (Builder $w) => $w->whereDate('business_date', '>=', $fromDate)->whereDate('business_date', '<=', $toDate)))
             ->get(['id', 'business_date', 'created_at', 'requested_by', 'attributed_to'])
             ->each(function (Expense $expense) {
-                $attributee = static::expenseAttributee($expense->business_date, $expense->created_at) ?? $expense->requested_by;
+                // The day's receptionist as of now (the last period of its date), not the one on duty when it was recorded.
+                $attributee = static::expenseAttributee($expense->business_date, now()) ?? $expense->requested_by;
                 if ((int) $expense->attributed_to !== (int) $attributee) {
                     Expense::query()->whereKey($expense->id)->update(['attributed_to' => $attributee]);
                 }
