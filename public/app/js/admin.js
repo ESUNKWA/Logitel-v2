@@ -607,13 +607,36 @@
         };
         // Line under the list (réservation form): what the list shows / why a room went away.
         var roomHint = form.querySelector('[data-room-hint]');
-        var hint = function (text, warning) {
+        // Warnings (« La chambre N°3 — … n'est pas libre pour cette arrivée ») also open a
+        // SweetAlert pop-up (client request, 2026-12-10), once per message: changing another field
+        // that gives the same answer doesn't pop it again. The line stays under the list.
+        var lastAlert = '';
+        var hint = function (text, warning, title) {
             if (!roomHint) {
                 return;
             }
             roomHint.textContent = text || '';
             roomHint.hidden = !text;
             roomHint.classList.toggle('text-danger', !!warning);
+
+            if (!warning || !text) {
+                lastAlert = '';
+                return;
+            }
+            if (text === lastAlert || !window.Swal || typeof window.Swal.fire !== 'function') {
+                return;
+            }
+            lastAlert = text;
+            window.Swal.fire({
+                icon: 'warning',
+                title: title || 'Chambre indisponible',
+                text: text, // plain text, never HTML (the room label comes from the server)
+                confirmButtonText: 'Compris',
+                confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--ek-primary').trim() || '#24396b',
+                returnFocus: false,
+            }).then(function () {
+                roomSelect.focus();
+            });
         };
         var requestSeq = 0;
 
@@ -656,7 +679,7 @@
                 .catch(function () {
                     if (seq === requestSeq) {
                         roomsMessage('Impossible de charger les chambres');
-                        hint('Vérifiez l\'arrivée et la durée, puis réessayez.', true);
+                        hint('Vérifiez l\'arrivée et la durée, puis réessayez.', true, 'Chambres non chargées');
                     }
                     return null;
                 })

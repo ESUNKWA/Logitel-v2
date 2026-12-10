@@ -90,6 +90,25 @@ class ReservationRoomListTest extends TestCase
         $this->assertNotNull($booking->fresh()->takenBy());
     }
 
+    public function test_an_unavailable_room_is_announced_in_a_pop_up(): void
+    {
+        $this->room('1');
+
+        // Both booking forms load SweetAlert, which admin.js uses for the room warnings (2026-12-10).
+        $this->get(route('admin.reservations.create'))->assertOk()
+            ->assertSee('vendor/sweetalert2/sweetalert2.all.min.js', false)
+            ->assertSee('data-room-hint', false);
+        $booking = Reservation::factory()->create(['room_id' => Room::first()->id]);
+        $this->get(route('admin.reservations.edit', $booking))->assertOk()
+            ->assertSee('vendor/sweetalert2/sweetalert2.all.min.js', false);
+
+        $js = file_get_contents(public_path('app/js/admin.js'));
+        $this->assertStringContainsString("n\\'est pas libre pour cette arrivée", $js);
+        $this->assertStringContainsString("title: title || 'Chambre indisponible'", $js);
+        $this->assertStringContainsString('text: text, // plain text, never HTML', $js); // no HTML injection
+        $this->assertStringContainsString('if (text === lastAlert', $js);                // not twice in a row
+    }
+
     public function test_the_form_puts_type_and_room_on_the_same_row_from_tablets_up(): void
     {
         $this->room('1');
