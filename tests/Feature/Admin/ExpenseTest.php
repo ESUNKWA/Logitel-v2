@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * « Dépenses » (V2): mandatory receipt, the Gérant's validation, categories, figures, security.
+ * « Dépenses » (V2): optional receipt (mandatory until 2026-12-10), checked when joined, the Gérant's
+ * validation, categories, figures, security.
  */
 class ExpenseTest extends TestCase
 {
@@ -106,11 +107,11 @@ class ExpenseTest extends TestCase
         $this->assertSame('Pas de reçu lisible', $pending->fresh()->decision_reason);
     }
 
-    public function test_the_receipt_is_mandatory_and_must_be_a_real_image_or_pdf(): void
+    public function test_a_joined_receipt_must_be_a_real_image_or_pdf(): void
     {
         $reception = User::factory()->reception()->create();
         $bad = [
-            null,
+            'pas-un-fichier',
             UploadedFile::fake()->createWithContent('photo.jpg', '<?php echo "pirate"; ?>'),
             UploadedFile::fake()->createWithContent('recu.pdf', '<html><script>alert(1)</script></html>'),
             UploadedFile::fake()->createWithContent('image.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
@@ -122,6 +123,37 @@ class ExpenseTest extends TestCase
         }
         $this->assertSame(0, Expense::query()->count());
         $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_an_expense_can_be_recorded_without_a_receipt(): void
+    {
+        $reception = User::factory()->reception()->create();
+        $manager = User::factory()->create();
+
+        $this->actingAs($reception)->get(route('admin.expenses.create'))->assertOk()
+            ->assertSee('Justificatif <span class="text-muted fw-normal">(facultatif)</span>', false)
+            ->assertDontSee('(obligatoire)', false)
+            ->assertDontSee('name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" required', false);
+
+        // No file at all, or an empty file field (the browser sends nothing): both accepted.
+        foreach ([array_diff_key($this->payload(), ['receipt' => 1]), $this->payload(['receipt' => null])] as $payload) {
+            $this->actingAs($reception)->post(route('admin.expenses.store'), $payload)->assertSessionHasNoErrors()->assertRedirect();
+        }
+        $this->assertSame(2, Expense::query()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles()); // nothing stored
+        $expense = Expense::query()->firstOrFail();
+        $this->assertNull($expense->receipt_path);
+        $this->assertNull($expense->receipt_mime);
+        $this->assertSame(ExpenseStatus::EnAttente, $expense->status);
+
+        // Its page says so; the receipt link doesn't exist; the Gérant validates it as usual.
+        $this->actingAs($reception)->get(route('admin.expenses.show', $expense))->assertOk()
+            ->assertSee('Aucun justificatif joint à cette dépense.')
+            ->assertDontSee(route('admin.expenses.receipt', $expense), false);
+        $this->actingAs($reception)->get(route('admin.expenses.receipt', $expense))->assertNotFound();
+        $this->actingAs($manager)->get(route('admin.expenses.show', $expense))->assertOk()->assertSee('Aucun justificatif joint');
+        $this->actingAs($manager)->post(route('admin.expenses.approve', $expense))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(ExpenseStatus::Validee, $expense->fresh()->status);
     }
 
     public function test_fields_are_checked_server_side(): void

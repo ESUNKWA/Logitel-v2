@@ -72,7 +72,9 @@
         <div class="col-lg-6">
             <div class="admin-card h-100 mb-0">
                 <h5 class="mb-2"><i class="far fa-paperclip me-1"></i> Justificatif</h5>
-                @if ($expense->receipt_mime === 'application/pdf')
+                @if (! $expense->receipt_path)
+                    <p class="text-muted mb-0" data-no-receipt>Aucun justificatif joint à cette dépense.</p>
+                @elseif ($expense->receipt_mime === 'application/pdf')
                     <a href="{{ route('admin.expenses.receipt', $expense) }}" class="btn btn-outline-primary"><i class="far fa-file-pdf"></i> Télécharger le PDF</a>
                 @else
                     <a href="{{ route('admin.expenses.receipt', $expense) }}" target="_blank" rel="noopener">

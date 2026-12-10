@@ -78,14 +78,20 @@ class ExpenseController extends Controller
 
     public function store(ExpenseRequest $request): RedirectResponse
     {
-        $mime = $request->receiptMime();
-        $path = 'expenses/'.now()->format('Y/m').'/'.Str::random(40).'.'.ExpenseRequest::RECEIPT_TYPES[$mime];
-        Storage::disk('local')->putFileAs(dirname($path), $request->file('receipt'), basename($path));
+        // The receipt is optional (2026-12-10); when joined, ExpenseRequest has checked its real type.
+        $mime = $request->hasFile('receipt') ? $request->receiptMime() : null;
+        $path = null;
+        if ($mime !== null) {
+            $path = 'expenses/'.now()->format('Y/m').'/'.Str::random(40).'.'.ExpenseRequest::RECEIPT_TYPES[$mime];
+            Storage::disk('local')->putFileAs(dirname($path), $request->file('receipt'), basename($path));
+        }
 
         try {
             $expense = Expense::request($request->safe()->except('receipt'), $path, $mime, $request->user());
         } catch (Throwable $e) {
-            Storage::disk('local')->delete($path);
+            if ($path !== null) {
+                Storage::disk('local')->delete($path);
+            }
             throw $e;
         }
 
@@ -111,7 +117,7 @@ class ExpenseController extends Controller
     public function receipt(Request $request, Expense $expense): Response
     {
         $this->authorizeView($request->user(), $expense);
-        abort_unless(Storage::disk('local')->exists($expense->receipt_path), 404);
+        abort_unless($expense->receipt_path !== null && Storage::disk('local')->exists($expense->receipt_path), 404);
 
         $pdf = $expense->receipt_mime === 'application/pdf';
         $name = 'justificatif-'.$expense->reference().'.'.(ExpenseRequest::RECEIPT_TYPES[$expense->receipt_mime] ?? 'bin');
