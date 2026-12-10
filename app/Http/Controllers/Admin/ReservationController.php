@@ -219,15 +219,17 @@ class ReservationController extends Controller
                 'id' => $reservation->room->id,
                 'label' => "N°{$reservation->room->number} — {$reservation->room->roomType?->name}",
                 'rate' => $reservation->unit_rate, // the rate agreed when booking (kept while room and mode don't change)
+                'room_type_id' => $reservation->room->room_type_id,
+                'rates' => PricingMode::ratesSummary($reservation->room->roomType),
             ] : null,
             'roomTypes' => $this->roomTypeOptions($reservation->room?->room_type_id),
         ]);
     }
 
     /**
-     * Room types offered in the form's first choice (client request, 2026-10-19: the type comes
-     * first, then only its modes): active types with at least one rate, natural name order — plus
-     * the booking's own type when editing, even if it was deactivated since.
+     * Room types the form knows (their modes, séjour rule and perks, read by admin.js once a room
+     * is chosen — client request, 2026-12-10): active types with at least one rate, natural name
+     * order — plus the booking's own type when editing, even if it was deactivated since.
      *
      * @return Collection<int, RoomType>
      */

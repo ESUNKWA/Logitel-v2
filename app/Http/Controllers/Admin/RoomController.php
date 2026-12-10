@@ -226,17 +226,30 @@ class RoomController extends Controller
             'check_out' => $withArrival ? ['required_without:duration', 'nullable', 'date', 'after:check_in'] : ['nullable'],
             'duration' => $withArrival ? ['required_without:check_out', 'nullable', 'integer', 'min:1', 'max:365'] : ['nullable'],
             'exclude_reservation_id' => ['nullable', 'integer'],
-            'room_type_id' => $withArrival ? ['nullable', 'integer'] : ['required', 'integer'],
+            // Optional (client request, 2026-12-10): the réservation form lists every room with its
+            // rates, the type following from the room chosen.
+            'room_type_id' => ['nullable', 'integer'],
         ]);
 
         $mode = PricingMode::tryFrom($request->string('pricing_mode')->toString()) ?? PricingMode::Nuitee;
+        // The booking being edited keeps its room listed even if its type was deactivated since.
+        $ownRoomId = $request->integer('exclude_reservation_id')
+            ? Reservation::query()->whereKey($request->integer('exclude_reservation_id'))->value('room_id')
+            : null;
 
         $query = Room::query()
             ->with('roomType')
             ->where('status', '!=', RoomStatus::HorsService)
+            ->where(fn ($query) => $query->whereHas('roomType', fn ($type) => $type->where('is_active', true))
+                ->when($ownRoomId, fn ($query, $id) => $query->orWhere('id', $id)))
             ->when($request->integer('room_type_id'), fn ($query, $typeId) => $query->where('room_type_id', $typeId));
 
         $rooms = $query->get();
+        // A mode asked for: only the rooms whose type has a rate in it (the rate shown is always
+        // one that applies — the booking would be refused otherwise).
+        if ($request->filled('pricing_mode')) {
+            $rooms = $rooms->filter(fn (Room $room) => $mode->rateFor($room->roomType) !== null);
+        }
 
         if ($withArrival) {
             // The stay's period depends on the room type when it's a séjour (fixed next-day time
@@ -261,7 +274,12 @@ class RoomController extends Controller
                 'id' => $room->id,
                 'label' => "N°{$room->number} — {$room->roomType?->name}",
                 'room_type_id' => $room->room_type_id,
+                'room_type' => $room->roomType?->name,
                 'rate' => $mode->rateFor($room->roomType),
+                // Every rate of the type, shown under the room in the list (client request, 2026-12-10).
+                'rates' => PricingMode::ratesSummary($room->roomType),
+                'modes' => array_values(array_map(fn (PricingMode $m) => $m->value,
+                    array_filter(PricingMode::rated(), fn (PricingMode $m) => $m->rateFor($room->roomType) !== null))),
                 'checked' => $withArrival,
             ]);
 

@@ -13,9 +13,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Affectations and réservations only show the modes the room type offers — hidden, not greyed
- * (client request, 2026-10-19). The réservation form starts with the room type; the nuitée stays
- * selectable at the desk before 22h00 (that evening's night).
+ * Affectations only show the modes the room type offers — hidden, not greyed (client request,
+ * 2026-10-19); the nuitée stays selectable at the desk before 22h00 (that evening's night).
+ * Réservations (client request, 2026-12-10): the mode first, then the room — listed with its rates,
+ * only if its type offers the mode — and the type follows from the room.
  */
 class ModesByRoomTypeTest extends TestCase
 {
@@ -28,7 +29,7 @@ class ModesByRoomTypeTest extends TestCase
 
     // ---- Réservation form -------------------------------------------------------------------
 
-    public function test_the_reservation_form_starts_with_the_room_types_offering_a_rate(): void
+    public function test_the_reservation_form_starts_with_the_mode_then_the_room(): void
     {
         $this->actingAs(User::factory()->create());
         $this->type(['name' => 'Suite', 'night_rate' => 75000, 'stay_rate' => 90000]);
@@ -38,14 +39,25 @@ class ModesByRoomTypeTest extends TestCase
         $this->type(['name' => 'Sans tarif']);
 
         $html = $this->get(route('admin.reservations.create'))->assertOk()
-            ->assertSeeInOrder(['Type de chambre', 'Choisissez un type de chambre…', '>Chambre 2<', '>Chambre 10<', '>Suite<', 'for="room_id">Chambre<', 'Mode'], false)
-            ->assertSee("Choisissez d'abord le type de chambre : seuls ses modes s'affichent.", false)
-            ->assertDontSee('>Fermée<', false)->assertDontSee('>Sans tarif<', false)
+            ->assertSeeInOrder(['Mode', 'for="room_id">Chambre<', 'data-refresh-on-load', 'Choisissez une chambre', 'data-room-hint',
+                'for="booking_room_type_name">Type de chambre<', 'placeholder="Renseigné avec la chambre" data-booking-type-name readonly'], false)
+            ->assertDontSee("Choisissez d'abord le type", false)
             ->getContent();
 
-        // Each type says which modes it offers (read by admin.js); no type chosen yet → no mode hidden.
+        // The type is no longer chosen nor posted: a hidden list holds each active type with a rate
+        // (natural order) and the modes it offers, for admin.js once a room is picked.
+        $this->assertStringNotContainsString('name="room_type_id"', $html);
+        $this->assertMatchesRegularExpression('/<select data-booking-type data-no-search hidden aria-hidden="true" tabindex="-1">\s*<option value=""><\/option>[\s\S]*>Chambre 2<[\s\S]*>Chambre 10<[\s\S]*>Suite</', $html);
+        $this->assertStringNotContainsString('>Fermée<', $html);
+        $this->assertStringNotContainsString('>Sans tarif<', $html);
         $this->assertStringContainsString('data-heure="" data-journee="" data-nuitee="1" data-sejour="1"', $html);
-        $this->assertStringNotContainsString('" hidden><i class="fas', $html);
+
+        // Every mode some type offers is shown; « Journée » (no type has a day rate) stays hidden.
+        foreach (['heure', 'nuitee', 'sejour'] as $shown) {
+            $this->assertStringContainsString('for="booking-mode-'.$shown.'"><i', $html);
+        }
+        $this->assertStringContainsString('for="booking-mode-journee" hidden >', $html);
+        $this->assertMatchesRegularExpression('/id="booking-mode-journee"[^>]*disabled/', $html);
     }
 
     public function test_a_known_type_shows_only_its_modes(): void
@@ -57,9 +69,14 @@ class ModesByRoomTypeTest extends TestCase
         $booking = Reservation::factory()->create(['room_id' => $room->id, 'pricing_mode' => 'nuitee', 'unit_rate' => 75000,
             'check_in' => '2026-10-25 22:00', 'duration' => 1, 'status' => 'confirmee', 'origin' => Reservation::ORIGIN_RESERVATION]);
 
+        // Editing: the booking's room, its type shown (read-only) and its rates under it.
         $html = $this->get(route('admin.reservations.edit', $booking))->assertOk()
-            ->assertSee('<option value="'.$type->id.'" selected data-', false)->getContent();
+            ->assertSee('<option value="'.$type->id.'" selected data-', false)
+            ->assertSee('<option value="'.$room->id.'" data-rate="75000.00" data-room-type-id="'.$type->id.'" data-hint="Nuitée 75 000 · Séjour 90 000" selected>', false)
+            ->assertSee('value="Suite" placeholder="Renseigné avec la chambre"', false)
+            ->getContent();
 
+        // No type offers them: hidden.
         foreach (['heure', 'journee'] as $hidden) {
             $this->assertStringContainsString('for="booking-mode-'.$hidden.'" hidden >', $html);
             $this->assertMatchesRegularExpression('/id="booking-mode-'.$hidden.'"[^>]*disabled/', $html);
@@ -67,13 +84,13 @@ class ModesByRoomTypeTest extends TestCase
         foreach (['nuitee', 'sejour'] as $shown) {
             $this->assertStringContainsString('for="booking-mode-'.$shown.'"><i', $html);
         }
-        $this->assertStringContainsString('data-booking-type-hint hidden', $html);
 
-        // An online booking request pre-selects its type.
+        // An online booking request pre-selects a room of its type (admin.js, data-preferred-type).
         $request = BookingRequest::create(['room_type_id' => $type->id, 'pricing_mode' => 'sejour', 'check_in' => '2026-10-28 14:00', 'duration' => 1,
             'adults' => 2, 'children' => 0, 'unit_rate' => 90000, 'first_name' => 'Awa', 'last_name' => 'Koné', 'phone' => '0711223344']);
         $this->get(route('admin.reservations.create', ['demande' => $request->id]))->assertOk()
             ->assertSee('<option value="'.$type->id.'" selected data-', false)
+            ->assertSee('data-preferred-type="'.$type->id.'"', false)
             ->assertSee('for="booking-mode-heure" hidden >', false);
     }
 

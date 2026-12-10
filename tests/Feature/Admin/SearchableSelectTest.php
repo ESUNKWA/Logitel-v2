@@ -62,7 +62,15 @@ class SearchableSelectTest extends TestCase
         $this->assertStringContainsString("Ajouter « <strong>' + escape(clean(data.input)) + '</strong> »", $js);
         $this->assertStringNotContainsString('innerHTML', $js);
         $this->assertStringNotContainsString('eval(', $js);
-        $this->assertDoesNotMatchRegularExpression('/render:\s*\{[^}]*\b(option|item)\s*:/s', $js, 'a custom option/item template must escape() its labels');
+        // No custom « item » template (the chosen value keeps Tom Select's escaping one). The only
+        // custom « option » template (the room rates' second line, 2026-12-10) escapes every field.
+        $this->assertDoesNotMatchRegularExpression('/render:\s*\{[^}]*\bitem\s*:/s', $js, 'a custom item template must escape() its labels');
+        preg_match_all('/\boption\s*:\s*function\s*\(data, escape\)\s*\{([\s\S]*?)\n\s*\},/', $js, $templates);
+        $this->assertCount(1, $templates[1], 'one custom option template, reviewed for escaping');
+        preg_match_all('/data\.\w+/', $templates[1][0], $uses);
+        preg_match_all('/escape\(data\.\w+\)/', $templates[1][0], $escaped);
+        $this->assertSame(['data.text', 'data.hint', 'data.hint'], $uses[0]);
+        $this->assertSame(['escape(data.text)', 'escape(data.hint)'], $escaped[0]); // the 2nd data.hint is only a test (data.hint ? …)
     }
 
     public function test_only_the_catalogue_category_allows_new_values(): void

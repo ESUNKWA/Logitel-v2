@@ -3563,6 +3563,9 @@ body > .ts-dropdown.ek-select__dropdown { z-index: 1060; } /* lists attached to 
 .ek-select__dropdown .option { padding: .45rem .85rem; }
 .ek-select__dropdown .option.active { background: var(--ek-primary-50); color: var(--ek-primary-700); }
 .ek-select__dropdown .option.selected { font-weight: 600; }
+/* Second line of an option (data-hint: the réservation form's room rates, 2026-12-10). */
+.ek-select__dropdown .ek-select__hint { display: block; margin-top: 1px; font-size: .8rem; font-weight: 400; color: var(--ek-muted, #6b7280); white-space: normal; }
+.ek-select__dropdown .option.active .ek-select__hint { color: inherit; opacity: .85; }
 .ek-select__dropdown .option[aria-disabled="true"] { color: var(--ek-muted); opacity: .6; }
 .ek-select__dropdown .no-results { padding: .55rem .85rem; color: var(--ek-muted); }
 .ek-select__dropdown .highlight { background: rgba(var(--ek-gold-rgb), .28); border-radius: 2px; color: inherit; }

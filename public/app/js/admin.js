@@ -645,14 +645,9 @@
                 pricing_mode: field('pricing_mode'),
                 exclude_reservation_id: excludeId,
             });
-            // Réservation form: the room type is chosen first and limits the list to its rooms;
-            // they show at once (client request, 2026-11-11), the arrival then keeps the free ones.
-            var byType = !!form.querySelector('[name="room_type_id"]');
-            if (byType && !field('room_type_id')) {
-                roomsMessage('Choisissez d\'abord le type'); // short: fits the list on phones
-                hint('');
-                return;
-            }
+            // Réservation form (client request, 2026-12-10): every room whose type offers the mode,
+            // with its rates, listed at once; the arrival then keeps the free ones. The room type
+            // follows from the room chosen.
             var withArrival = !!field('check_in') && !!(field('check_out') || field('duration'));
             if (withArrival) {
                 params.set('check_in', field('check_in'));
@@ -661,11 +656,6 @@
                 } else {
                     params.set('duration', field('duration'));
                 }
-            } else if (!byType) {
-                return;
-            }
-            if (byType) {
-                params.set('room_type_id', field('room_type_id'));
             }
 
             var seq = ++requestSeq;
@@ -692,11 +682,23 @@
                     var oldRoom = roomSelect.dataset.oldRoom || '';
                     delete roomSelect.dataset.oldRoom;
                     var currentValue = roomSelect.value || oldRoom;
-                    var currentLabel = roomSelect.value && roomSelect.selectedIndex >= 0 ? roomSelect.options[roomSelect.selectedIndex].textContent : 'choisie';
+                    var currentOption = roomSelect.value && roomSelect.selectedIndex >= 0 ? roomSelect.options[roomSelect.selectedIndex] : null;
+                    var currentLabel = currentOption ? currentOption.textContent : 'choisie';
+                    // Why the chosen room left the list: its type doesn't offer the mode now checked,
+                    // or it isn't free for this arrival.
+                    var checkedMode = form.querySelector('[name="pricing_mode"]:checked');
+                    var modeLabel = checkedMode && form.querySelector('label[for="' + checkedMode.id + '"]');
+                    var lostWhy = function () {
+                        var modes = currentOption && currentOption.dataset.modes ? currentOption.dataset.modes.split(',') : null;
+                        if (modes && checkedMode && modes.indexOf(checkedMode.value) === -1) {
+                            return 'La chambre ' + currentLabel + ' ne propose pas le mode « ' + (modeLabel ? modeLabel.textContent.trim() : checkedMode.value) + ' » : choisissez-en une autre.';
+                        }
+                        return 'La chambre ' + currentLabel + ' n\'est pas libre pour cette arrivée : choisissez-en une autre.';
+                    };
 
                     if (rooms.length === 0) {
-                        roomsMessage(withArrival ? 'Aucune chambre libre à ces dates' : 'Aucune chambre de ce type'); // short: fits the list on phones
-                        hint(withArrival && currentValue ? 'La chambre ' + currentLabel + ' n\'est pas libre pour cette arrivée.' : '', true);
+                        roomsMessage(withArrival ? 'Aucune chambre libre à ces dates' : 'Aucune chambre pour ce mode'); // short: fits the list on phones
+                        hint(currentOption ? lostWhy() : '', true);
                         roomSelect.dispatchEvent(new CustomEvent('rooms:refreshed'));
                         return;
                     }
@@ -707,12 +709,13 @@
                         ? rooms.find(function (room) { return String(room.room_type_id) === preferredType; })
                         : null;
                     var keeps = rooms.some(function (room) { return String(room.id) === currentValue; });
-                    var lost = withArrival && currentValue && !keeps;
+                    // A room chosen in the list (not just the one a sent-back form had) that left it.
+                    var lost = !!currentValue && !keeps && (withArrival || !!currentOption);
 
                     roomSelect.innerHTML = '';
                     // Before the arrival (availability unknown) or when the chosen room was taken:
                     // nothing is picked for the user.
-                    if (!withArrival || lost) {
+                    if (!withArrival || lost || !keeps) {
                         var placeholder = document.createElement('option');
                         placeholder.value = '';
                         placeholder.textContent = withArrival ? 'Choisissez une chambre libre' : 'Choisissez une chambre';
@@ -723,6 +726,9 @@
                         option.value = room.id;
                         option.textContent = room.label;
                         option.dataset.rate = room.rate || '';
+                        option.dataset.roomTypeId = room.room_type_id || '';
+                        option.dataset.hint = room.rates || ''; // second line in the list (select-search.js)
+                        option.dataset.modes = (room.modes || []).join(',');
                         if (String(room.id) === currentValue || (preferred && room.id === preferred.id)) {
                             option.selected = true;
                         }
@@ -730,7 +736,7 @@
                     });
 
                     if (lost) {
-                        hint('La chambre ' + currentLabel + ' n\'est pas libre pour cette arrivée : choisissez-en une autre.', true);
+                        hint(lostWhy(), true);
                     } else if (!withArrival) {
                         hint('Saisissez la date et l\'heure d\'arrivée : seules les chambres libres resteront dans la liste.');
                     } else {
@@ -747,9 +753,8 @@
         triggers.forEach(function (trigger) {
             trigger.addEventListener('change', refreshRooms);
         });
-        // Also on load when a type is already chosen but no room yet (single type, form sent back).
-        if (roomSelect.hasAttribute('data-refresh-on-load')
-            || (form.querySelector('[name="room_type_id"]') && field('room_type_id') && !roomSelect.value)) {
+        // On load (réservation form): the list with every room and its rates at once.
+        if (roomSelect.hasAttribute('data-refresh-on-load')) {
             refreshRooms();
         }
 
@@ -1675,48 +1680,23 @@
             });
         });
 
-        // Room type first ([data-booking-type]): only its modes show (the others are hidden, not
-        // greyed — client request, 2026-10-19); the checked mode moves to one it offers, then the
-        // room list (limited to the type) is reloaded through that mode's change event.
+        // The room type follows from the room chosen (client request, 2026-12-10): admin.js selects
+        // it in the hidden [data-booking-type] (each type's séjour rule and perks, read above) and
+        // shows its name. The modes are no longer hidden by the type: the room list follows the mode.
         var bookingType = bookingForm.querySelector('[data-booking-type]');
-        var applyTypeModes = function (reload) {
-            var option = bookingType.options[bookingType.selectedIndex];
-            var chosen = option && option.value !== '';
-            var radios = Array.prototype.slice.call(bookingForm.querySelectorAll('[data-booking-mode]'));
-            radios.forEach(function (radio) {
-                var offered = !chosen || option.dataset[radio.value] === '1';
-                radio.disabled = !offered;
-                var label = bookingForm.querySelector('label[for="' + radio.id + '"]');
-                if (label) {
-                    label.hidden = !offered;
-                }
-            });
-            var hint = bookingForm.querySelector('[data-booking-type-hint]');
-            if (hint) {
-                hint.hidden = chosen;
+        var bookingTypeName = bookingForm.querySelector('[data-booking-type-name]');
+        var syncRoomType = function () {
+            if (!bookingType || !bookingRoom) {
+                return;
             }
-            var checked = bookingForm.querySelector('[data-booking-mode]:checked');
-            var target = checked && !checked.disabled ? checked : null;
-            if (!target) {
-                // Same default as before: the nuitée when offered, else the first mode offered.
-                target = radios.filter(function (r) { return !r.disabled && r.value === 'nuitee'; })[0]
-                    || radios.filter(function (r) { return !r.disabled; })[0] || null;
-                if (target) {
-                    target.checked = true;
-                    reload = true;
-                }
-            }
-            if (reload && target) {
-                if (bookingRoom) {
-                    bookingRoom.value = '';
-                }
-                target.dispatchEvent(new Event('change', { bubbles: true }));
+            var room = bookingRoom.selectedIndex >= 0 ? bookingRoom.options[bookingRoom.selectedIndex] : null;
+            var typeId = room && room.value !== '' ? (room.dataset.roomTypeId || '') : '';
+            var known = Array.prototype.some.call(bookingType.options, function (option) { return option.value === typeId; });
+            bookingType.value = known ? typeId : '';
+            if (bookingTypeName) {
+                bookingTypeName.value = bookingType.value !== '' ? bookingType.options[bookingType.selectedIndex].textContent : '';
             }
         };
-        if (bookingType) {
-            bookingType.addEventListener('change', function () { applyTypeModes(true); refreshBooking(); });
-            applyTypeModes(false);
-        }
         bindDiscount(bookingForm, refreshBooking);
 
         [arrivalDate, arrivalTime, bookingDuration, bookingRate].forEach(function (input) {
@@ -1724,8 +1704,12 @@
             input.addEventListener('change', refreshBooking);
         });
         if (bookingRoom) {
-            bookingRoom.addEventListener('change', refreshBooking);
+            bookingRoom.addEventListener('change', function () {
+                syncRoomType();
+                refreshBooking();
+            });
             bookingRoom.addEventListener('rooms:refreshed', function () {
+                syncRoomType();
                 var selected = bookingRoom.options[bookingRoom.selectedIndex];
                 // The rate follows the new mode, or fills an empty field (type chosen before the
                 // arrival: the list first comes without a room picked). It stays « stale » until a

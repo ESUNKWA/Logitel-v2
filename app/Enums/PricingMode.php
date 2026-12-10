@@ -69,6 +69,33 @@ enum PricingMode: string
         return $roomType?->stay_fixed_checkout ? (string) config('hotel.stay_checkout_time', '12:00') : null;
     }
 
+    /**
+     * The mode's name alone, for compact lists (the réservation form's rooms, client request
+     * 2026-12-10: « Passage 5 000 · Nuitée 75 000 »).
+     */
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Heure => 'Passage',
+            self::Journee => 'Journée',
+            self::Nuitee => 'Nuitée',
+            self::Sejour => 'Séjour',
+            self::Negocie => 'Tarif négocié',
+        };
+    }
+
+    /**
+     * « Passage 5 000 · Nuitée 75 000 » — the rates a room type offers, in the modes' order.
+     */
+    public static function ratesSummary(?RoomType $roomType): string
+    {
+        return collect(self::rated())
+            ->map(fn (self $mode) => [$mode, $mode->rateFor($roomType)])
+            ->filter(fn (array $pair) => $pair[1] !== null)
+            ->map(fn (array $pair) => $pair[0]->shortLabel().' '.number_format((float) $pair[1], 0, ',', ' '))
+            ->implode(' · ');
+    }
+
     /** « 12:00 » → « 12h00 ». */
     public static function clock(string $time): string
     {

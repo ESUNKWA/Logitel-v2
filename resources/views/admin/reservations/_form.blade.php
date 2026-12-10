@@ -109,26 +109,30 @@
             </div>
         </div>
     </div>
-    {{-- The room type comes first, then only its modes (client request, 2026-10-19: modes the
-         type doesn't offer are hidden, not greyed); the room list is limited to that type. --}}
+    {{-- The room is chosen directly, its rates shown in the list, and the room type follows from
+         it (client request, 2026-12-10 — before, the type came first). The mode comes first: the
+         list only holds rooms whose type offers it (RoomController::available). --}}
     @php
         $roomTypes = $roomTypes ?? collect();
-        $selectedTypeId = (string) old('room_type_id', $reservation->room?->room_type_id ?? ($bookingRequest ?? null)?->room_type_id ?? ($roomTypes->count() === 1 ? $roomTypes->first()->id : ''));
+        $selectedTypeId = (string) ($reservation->room?->room_type_id ?? ($bookingRequest ?? null)?->room_type_id ?? '');
         $selectedType = $roomTypes->first(fn ($type) => (string) $type->id === $selectedTypeId);
-        $offers = fn ($case) => ! $selectedType || $case->rateFor($selectedType) !== null;
+        // Modes no room type offers stay hidden; the others are all shown (the room list follows the mode).
+        $offers = fn ($case) => $roomTypes->contains(fn ($type) => $case->rateFor($type) !== null);
         $perkMenus = \App\Models\Perk::menusFor($roomTypes); // « Inclus : … » under the modes
     @endphp
-    {{-- Type and room on the same row from tablets up (client request, 2026-11-11); stacked on
-         phones, where side by side cut their texts (client request, 2026-11-28). --}}
-    <div class="col-12 col-sm-6">
-        <label class="form-label" for="booking_room_type">Type de chambre</label>
-        <select class="form-select @error('room_type_id') is-invalid @enderror" id="booking_room_type" name="room_type_id" data-booking-type required>
-            <option value="">Choisissez un type de chambre…</option>
-            @foreach ($roomTypes as $type)
-                <option value="{{ $type->id }}" @selected((string) $type->id === $selectedTypeId)@foreach (\App\Enums\PricingMode::rated() as $case) data-{{ $case->value }}="{{ $case->rateFor($type) !== null ? '1' : '' }}"@endforeach data-perks="{{ json_encode((object) ($perkMenus[$type->id] ?? [])) }}" data-stay-until="{{ $reservation->exists && $reservation->pricing_mode === \App\Enums\PricingMode::Sejour && $reservation->room?->room_type_id === $type->id ? $reservation->stay_until : \App\Enums\PricingMode::stayUntilFor($type) }}">{{ $type->name }}</option>
+    <div class="col-12">
+        <label class="form-label d-block">Mode</label>
+        <div class="btn-group w-100 booking-modes" role="group">
+            @foreach (\App\Enums\PricingMode::rated() as $case)
+                <input type="radio" class="btn-check" name="pricing_mode" id="booking-mode-{{ $case->value }}" value="{{ $case->value }}" data-booking-mode data-availability-trigger @checked($mode === $case)@disabled(! $offers($case))>
+                <label class="btn mode-btn mode--{{ $case->value }}" for="booking-mode-{{ $case->value }}"@unless ($offers($case)) hidden @endunless><i class="fas {{ $case->icon() }}" aria-hidden="true"></i> {{ $case->getLabel($selectedType ? \App\Enums\PricingMode::stayUntilFor($selectedType) : null) }}</label>
             @endforeach
-        </select>
+        </div>
+        <div class="form-text">La liste des chambres ne montre que celles qui proposent le mode choisi.</div>
+        <div class="perks-hint mt-2" data-perks-hint hidden></div>
     </div>
+
+    {{-- Room and type on the same row from tablets up, stacked on phones (client request, 2026-11-28). --}}
     <div class="col-12 col-sm-6">
         <label class="form-label" for="room_id">Chambre</label>
         <select
@@ -138,29 +142,30 @@
             data-room-select
             data-availability-url="{{ route('admin.rooms.available') }}"
             data-exclude-reservation-id="{{ $reservation->id }}"
-            @if ($bookingRequest ?? null) data-refresh-on-load data-preferred-type="{{ $bookingRequest->room_type_id }}" @endif
+            data-refresh-on-load
+            @if ($bookingRequest ?? null) data-preferred-type="{{ $bookingRequest->room_type_id }}" @endif
             @if (! ($currentRoomOption ?? null) && is_scalar(old('room_id', $prefillRoomId ?? null))) data-old-room="{{ old('room_id', $prefillRoomId ?? null) }}" @endif
             required
         >
             @if ($currentRoomOption ?? null)
-                <option value="{{ $currentRoomOption['id'] }}" data-rate="{{ $currentRoomOption['rate'] }}" selected>{{ $currentRoomOption['label'] }}</option>
+                <option value="{{ $currentRoomOption['id'] }}" data-rate="{{ $currentRoomOption['rate'] }}" data-room-type-id="{{ $currentRoomOption['room_type_id'] }}" data-hint="{{ $currentRoomOption['rates'] }}" selected>{{ $currentRoomOption['label'] }}</option>
             @else
-                <option value="">Choisissez d'abord le type</option>
+                <option value="">Choisissez une chambre</option>
             @endif
         </select>
         <div class="form-text" data-room-hint hidden></div>
     </div>
-
-    <div class="col-12">
-        <label class="form-label d-block">Mode</label>
-        <div class="btn-group w-100 booking-modes" role="group">
-            @foreach (\App\Enums\PricingMode::rated() as $case)
-                <input type="radio" class="btn-check" name="pricing_mode" id="booking-mode-{{ $case->value }}" value="{{ $case->value }}" data-booking-mode data-availability-trigger @checked($mode === $case)@disabled(! $offers($case))>
-                <label class="btn mode-btn mode--{{ $case->value }}" for="booking-mode-{{ $case->value }}"@unless ($offers($case)) hidden @endunless><i class="fas {{ $case->icon() }}" aria-hidden="true"></i> {{ $case->getLabel($selectedType ? \App\Enums\PricingMode::stayUntilFor($selectedType) : null) }}</label>
+    <div class="col-12 col-sm-6">
+        <label class="form-label" for="booking_room_type_name">Type de chambre</label>
+        <input type="text" class="form-control rate-locked" id="booking_room_type_name" value="{{ $selectedType?->name }}" placeholder="Renseigné avec la chambre" data-booking-type-name readonly tabindex="-1">
+        {{-- Not posted (no name): the server takes the type from the room. Holds each type's modes,
+             séjour rule and perks for admin.js, which selects the chosen room's type here. --}}
+        <select data-booking-type data-no-search hidden aria-hidden="true" tabindex="-1">
+            <option value=""></option>
+            @foreach ($roomTypes as $type)
+                <option value="{{ $type->id }}" @selected((string) $type->id === $selectedTypeId)@foreach (\App\Enums\PricingMode::rated() as $case) data-{{ $case->value }}="{{ $case->rateFor($type) !== null ? '1' : '' }}"@endforeach data-perks="{{ json_encode((object) ($perkMenus[$type->id] ?? [])) }}" data-stay-until="{{ $reservation->exists && $reservation->pricing_mode === \App\Enums\PricingMode::Sejour && $reservation->room?->room_type_id === $type->id ? $reservation->stay_until : \App\Enums\PricingMode::stayUntilFor($type) }}">{{ $type->name }}</option>
             @endforeach
-        </div>
-        <div class="form-text" data-booking-type-hint{{ $selectedType ? ' hidden' : '' }}>Choisissez d'abord le type de chambre : seuls ses modes s'affichent.</div>
-        <div class="perks-hint mt-2" data-perks-hint hidden></div>
+        </select>
     </div>
 
     <div class="col-6 col-md-3">
