@@ -25,6 +25,10 @@ RUN useradd --uid 1000 --create-home appuser \
 WORKDIR /app
 ENV SERVER_NAME=":80"
 
+# Every stage runs unprivileged by default; a stage that installs files switches back to root
+# for that, then ends on appuser again (see "prod").
+USER appuser
+
 ENTRYPOINT ["app-entrypoint"]
 CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]
 
@@ -35,6 +39,7 @@ USER appuser
 
 # ---------------------------------------------------------------- production
 FROM base AS prod
+USER root
 ENV APP_ENV=production \
     APP_DEBUG=false
 

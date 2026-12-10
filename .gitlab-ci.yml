@@ -118,13 +118,19 @@ sast:
     # Règles PHP, audit de sécurité, failles web courantes (OWASP Top 10), secrets dans le code.
     # Rapport et blocage limités aux constats de niveau ERROR (les WARNING feraient trop de bruit
     # au départ : retirez « --severity ERROR » pour tout voir).
+    # Code de sortie : 0 = rien, 1 = constats (bloquant), 2 = Semgrep a planté (voir le journal
+    # semgrep.log en artefact : règles non téléchargées, mémoire insuffisante, dépôt Git illisible…).
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - >
       semgrep scan --config p/php --config p/security-audit --config p/owasp-top-ten --config p/secrets
+      --metrics=off --verbose
       --exclude vendor --exclude node_modules --exclude storage --exclude public/vendor --exclude 'public/site/**/plugins'
       --severity ERROR --error
       --junit-xml-output semgrep-junit.xml --gitlab-sast-output gl-sast-report.json
+      2> semgrep.log || { status=$?; tail -n 60 semgrep.log; exit $status; }
   artifacts:
     when: always
+    paths: [semgrep.log]
     reports:
       junit: semgrep-junit.xml
       sast: gl-sast-report.json
