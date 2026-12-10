@@ -36,25 +36,33 @@
         </div>
     @endif
 
-    <div class="col-12">
-        <hr>
-        <h6 class="mb-1">{{ $user->exists ? 'Réinitialiser le mot de passe' : 'Mot de passe provisoire' }}</h6>
-        <p class="text-muted small mb-0">
-            @if ($user->exists)
+    @if ($user->exists)
+        <div class="col-12">
+            <hr>
+            <h6 class="mb-1">Réinitialiser le mot de passe</h6>
+            <p class="text-muted small mb-0">
                 Laissez vide pour ne pas le changer. Un nouveau mot de passe sera provisoire : la personne devra le changer à sa prochaine connexion, et ses sessions ouvertes seront fermées.
-            @else
-                La personne devra le changer à sa première connexion. 4 caractères minimum.
-            @endif
-        </p>
-    </div>
-    <div class="col-md-6">
-        <label class="form-label" for="password">Mot de passe</label>
-        <input type="password" class="form-control" id="password" name="password" autocomplete="new-password" @required(! $user->exists)>
-    </div>
-    <div class="col-md-6">
-        <label class="form-label" for="password_confirmation">Confirmer le mot de passe</label>
-        <input type="password" class="form-control" id="password_confirmation" name="password_confirmation" autocomplete="new-password" @required(! $user->exists)>
-    </div>
+            </p>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="password">Mot de passe</label>
+            <input type="password" class="form-control" id="password" name="password" autocomplete="new-password">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="password_confirmation">Confirmer le mot de passe</label>
+            <input type="password" class="form-control" id="password_confirmation" name="password_confirmation" autocomplete="new-password">
+        </div>
+    @else
+        {{-- No password field: every new account gets User::DEFAULT_PASSWORD (client request, 2026-12-10). --}}
+        <div class="col-12">
+            <div class="alert alert-info mb-0" role="note" data-default-password-notice>
+                <i class="far fa-key" aria-hidden="true"></i>
+                Le compte sera créé avec le mot de passe par défaut <strong>{{ \App\Models\User::DEFAULT_PASSWORD }}</strong>.
+                Communiquez-le à la personne : elle devra le remplacer par un mot de passe personnel à sa première connexion,
+                avant d'accéder à l'application.
+            </div>
+        </div>
+    @endif
 </div>
 
 <div class="mt-4">

@@ -38,15 +38,16 @@ class UserController extends Controller
 
     public function store(UserRequest $request): RedirectResponse
     {
-        $user = new User($request->safe()->only(['name', 'email', 'phone', 'password']));
+        $user = new User($request->safe()->only(['name', 'email', 'phone']));
+        $user->password = User::DEFAULT_PASSWORD; // hashed by the model cast
         $user->role_id = $request->validated('role_id');
         $user->is_active = true;
-        $user->must_change_password = true;
+        $user->must_change_password = true; // known password: confined to « Mon profil » until changed
         $user->save();
 
         return redirect()
             ->route('admin.users.index')
-            ->with('status', 'Compte créé. Le mot de passe provisoire devra être changé à la première connexion.');
+            ->with('status', 'Compte créé avec le mot de passe par défaut « '.User::DEFAULT_PASSWORD.' » : la personne devra le changer à sa première connexion.');
     }
 
     public function edit(Request $request, User $user): View

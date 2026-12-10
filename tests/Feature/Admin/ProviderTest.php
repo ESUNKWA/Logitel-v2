@@ -65,7 +65,7 @@ class ProviderTest extends TestCase
         $this->get(route('admin.users.create'))->assertDontSee('value="'.$providerRole.'"', false);
         $this->actingAs($this->provider)->get(route('admin.users.create'))->assertOk()->assertDontSee('value="'.$providerRole.'"', false);
         $this->post(route('admin.users.store'), [
-            'name' => 'Intrus', 'email' => 'intrus@example.com', 'role_id' => $providerRole, 'password' => 'secret1', 'password_confirmation' => 'secret1',
+            'name' => 'Intrus', 'email' => 'intrus@example.com', 'role_id' => $providerRole,
         ])->assertSessionHasErrors('role_id');
         $this->assertFalse(User::query()->where('email', 'intrus@example.com')->exists());
 

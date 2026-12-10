@@ -18,6 +18,14 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use Audited, HasFactory, Notifiable;
 
+    /**
+     * Password of every account created from « Personnel » (client request, 2026-12-10): no field
+     * on the form, the creator is told on screen. Known by everyone, so always temporary — the
+     * account is confined to « Mon profil » until it is changed (EnsureStaffAccountIsUsable), and
+     * it can never be chosen again (PasswordUpdateRequest).
+     */
+    public const DEFAULT_PASSWORD = '12345';
+
     /** Never the password's value: only that it changed (auditDisplay). */
     public function auditFields(): array
     {

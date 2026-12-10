@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class PasswordUpdateRequest extends FormRequest
@@ -19,7 +21,18 @@ class PasswordUpdateRequest extends FormRequest
     {
         return [
             'current_password' => ['required', 'string', 'current_password'],
-            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults()],
+            // The default password of new accounts is known by everyone: never a chosen one.
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Rule::notIn([User::DEFAULT_PASSWORD]), Password::defaults()],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'password.not_in' => 'Choisissez un mot de passe personnel : le mot de passe par défaut des nouveaux comptes n\'est pas autorisé.',
         ];
     }
 
