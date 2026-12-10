@@ -64,6 +64,33 @@ variables:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
+# Vérifie, avant toute action, que les variables listées dans REQUIRED_VARS sont bien transmises
+# au job, et dit lesquelles manquent (plutôt qu'une erreur Docker ou Harbor obscure plus loin).
+# Les valeurs ne sont jamais affichées. Usage dans un job :
+#   variables:     { REQUIRED_VARS: "HARBOR_HOST HARBOR_USERNAME" }
+#   before_script: [ !reference [.require-vars, script] ]
+.require-vars:
+  script:
+    - |
+      missing=""
+      for name in $REQUIRED_VARS; do
+        eval "value=\${$name:-}"
+        [ -n "$value" ] || missing="$missing $name"
+      done
+      if [ -n "$missing" ]; then
+        echo "Variables CI/CD manquantes ou non transmises à ce job :$missing"
+        echo "À vérifier :"
+        echo "  1. Elles existent : Settings → CI/CD → Variables."
+        echo "  2. Si elles sont « Protected », la branche « $CI_COMMIT_REF_NAME » doit être protégée"
+        echo "     (Settings → Repository → Protected branches)."
+        echo "  3. Leur « Environment scope » est « All (default) » (*)."
+        exit 1
+      fi
+      case "${HARBOR_HOST:-}" in
+        *://*|*/) echo "HARBOR_HOST doit être un nom d'hôte seul (ex. harbor.example.com), sans https:// ni / final."; exit 1 ;;
+      esac
+      echo "Variables requises présentes :$REQUIRED_VARS"
+
 # ------------------------------------------------------------------------------------------ lint
 
 pint:
@@ -214,7 +241,9 @@ build:image:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
     DOCKER_BUILDKIT: "1"
+    REQUIRED_VARS: "HARBOR_HOST HARBOR_PROJECT HARBOR_USERNAME HARBOR_PASSWORD"
   before_script:
+    - !reference [.require-vars, script]
     - echo "$HARBOR_PASSWORD" | docker login "$HARBOR_HOST" --username "$HARBOR_USERNAME" --password-stdin
   script:
     # Couches reprises de la dernière image publiée (plus rapide), image taguée au commit :
@@ -245,9 +274,12 @@ scan:image:
     TRIVY_PASSWORD: "$HARBOR_PASSWORD"
     TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
     TRIVY_NO_PROGRESS: "true"
+    REQUIRED_VARS: "HARBOR_HOST HARBOR_PROJECT HARBOR_USERNAME HARBOR_PASSWORD"
   cache:
     key: trivy-db
     paths: [.trivycache/]
+  before_script:
+    - !reference [.require-vars, script]
   script:
     # Rapport complet (HIGH et CRITICAL) dans les artefacts, puis blocage sur les CRITICAL qui ont
     # un correctif : l'image de base Debian porte souvent des HIGH sans correctif disponible.
@@ -283,11 +315,16 @@ dast:
     APP_URL: "http://app"
     SERVER_NAME: ":80"
     LOG_CHANNEL: stderr
+    # DOCKER_AUTH_CONFIG sert au runner à tirer le service « app » depuis Harbor, AVANT le script :
+    # s'il manque, le job échoue au démarrage du service (« pull access denied »), pas ici.
+    REQUIRED_VARS: "HARBOR_HOST HARBOR_PROJECT DOCKER_AUTH_CONFIG DAST_APP_KEY"
   services:
     - name: postgres:16-alpine
       alias: postgres
     - name: $HARBOR_HOST/$HARBOR_PROJECT/logitel:$CI_COMMIT_SHORT_SHA
       alias: app
+  before_script:
+    - !reference [.require-vars, script]
   script:
     # Attendre que l'application ait migré et réponde (3 minutes au plus).
     - |
@@ -325,6 +362,10 @@ release:image:
     entrypoint: [""]
   needs: ["scan:image", dast]
   interruptible: false
+  variables:
+    REQUIRED_VARS: "HARBOR_HOST HARBOR_PROJECT HARBOR_USERNAME HARBOR_PASSWORD"
+  before_script:
+    - !reference [.require-vars, script]
   script:
     # L'image testée, scannée et passée au DAST devient « latest » (sans la reconstruire).
     - crane auth login "$HARBOR_HOST" --username "$HARBOR_USERNAME" --password "$HARBOR_PASSWORD"
