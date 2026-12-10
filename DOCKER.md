@@ -84,9 +84,9 @@ docker compose logs -f app        # Ctrl+C pour quitter les logs
 
 Au démarrage, le conteneur `app` attend PostgreSQL, **applique les migrations** (création des tables sur la base neuve), puis met en cache la configuration.
 
-### 1.5 Premier compte : l'administrateur par défaut
+### 1.5 Premier compte : le prestataire par défaut
 
-Au **premier démarrage**, sur une base **vide**, un compte **Gérant** est créé automatiquement :
+Au **premier démarrage**, sur une base **vide**, un compte **Prestataire** est créé automatiquement. Il a tous les droits du gérant, plus les modules de l'hôtel (Configuration → Modules) : c'est avec lui que l'on paramètre l'hôtel, puis que l'on crée le compte du gérant (Utilisateurs).
 
 - **E-mail** : `ADMIN_EMAIL` de `.env.production` (par défaut `admin@espace-katioka.local`)
 - **Mot de passe** : `ADMIN_PASSWORD` de `.env.production` s'il est rempli ; **sinon un mot de passe aléatoire est généré** et affiché une seule fois dans les journaux :
@@ -97,7 +97,7 @@ docker compose logs app | grep -A4 "Compte administrateur par défaut"
 
 À la première connexion, l'application **oblige à changer ce mot de passe**. Dès qu'un compte existe, plus rien n'est créé ni modifié aux redémarrages suivants.
 
-> ℹ️ Un mot de passe fourni dans `ADMIN_PASSWORD` doit faire au moins 4 caractères ; sinon le compte n'est pas créé et un message l'indique dans les journaux. Une fois connecté, vous pouvez vider `ADMIN_PASSWORD` dans `.env.production`.
+> ℹ️ Un mot de passe fourni dans `ADMIN_PASSWORD` doit respecter la règle du prestataire : **12 caractères minimum, avec majuscules, minuscules et chiffres** ; sinon le compte n'est pas créé et un message l'indique dans les journaux. Une fois connecté, vous pouvez vider `ADMIN_PASSWORD` dans `.env.production`.
 
 Si l'application était déjà installée **avant** cette fonctionnalité avec une base vide, il suffit de la mettre à jour (`docker compose up -d --build`) : le compte est créé au redémarrage.
 

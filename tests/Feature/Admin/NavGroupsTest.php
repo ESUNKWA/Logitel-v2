@@ -8,9 +8,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * « Site web » and « Configuration » fold, in the sidebar (mode complet) and the « Plus » menu
- * (mode simple), one open at a time (client request, 2026-11-24): closed by default, the group of
- * the current page open, every link and permission unchanged.
+ * « Site web », « Configuration » and « Personnel » fold, in the sidebar (mode complet) and the
+ * « Plus » menu (mode simple), one open at a time (client request, 2026-11-24): closed by default,
+ * the group of the current page open, every link and permission unchanged. « Personnel » (accounts,
+ * roles, activity log) was taken out of Configuration on 2026-12-10.
  */
 class NavGroupsTest extends TestCase
 {
@@ -18,8 +19,9 @@ class NavGroupsTest extends TestCase
 
     private const SITE_LINKS = ['admin.site.stats', 'admin.site.home.edit', 'admin.site.services.index', 'admin.site.events.index', 'admin.site.gallery.index'];
 
-    private const CONFIG_LINKS = ['admin.room-types.index', 'admin.special-rates.index', 'admin.perks.index', 'admin.hotel.edit', 'admin.settings.edit',
-        'admin.users.index', 'admin.roles.index', 'admin.activity.index'];
+    private const CONFIG_LINKS = ['admin.room-types.index', 'admin.special-rates.index', 'admin.perks.index', 'admin.hotel.edit', 'admin.settings.edit'];
+
+    private const STAFF_LINKS = ['admin.users.index', 'admin.roles.index', 'admin.activity.index'];
 
     private function manager(string $ui): User
     {
@@ -40,19 +42,24 @@ class NavGroupsTest extends TestCase
     /**
      * @dataProvider layouts
      */
-    public function test_both_groups_closed_by_default_with_every_link(string $ui, string $prefix): void
+    public function test_every_group_closed_by_default_with_every_link(string $ui, string $prefix): void
     {
         $response = $this->page($this->manager($ui), route('admin.dashboard'));
 
-        foreach (['site', 'config'] as $group) {
+        foreach (['site', 'config', 'staff'] as $group) {
             $response->assertSee('aria-expanded="false" aria-controls="'.$prefix.'-'.$group.'"', false)
                 ->assertSee('id="'.$prefix.'-'.$group.'"  hidden', false);
         }
-        foreach ([...self::SITE_LINKS, ...self::CONFIG_LINKS] as $name) {
+        foreach ([...self::SITE_LINKS, ...self::CONFIG_LINKS, ...self::STAFF_LINKS] as $name) {
             $response->assertSee('href="'.route($name).'"', false);
         }
-        // Site web before Configuration, each link inside its own group.
-        $response->assertSeeInOrder(['id="'.$prefix.'-site"', route('admin.site.gallery.index'), 'id="'.$prefix.'-config"', route('admin.activity.index')], false);
+        // Site web, Configuration, then Personnel, each link inside its own group.
+        $response->assertSeeInOrder([
+            'id="'.$prefix.'-site"', route('admin.site.gallery.index'),
+            'id="'.$prefix.'-config"', route('admin.settings.edit'),
+            'id="'.$prefix.'-staff"', route('admin.users.index'), route('admin.roles.index'), route('admin.activity.index'),
+        ], false);
+        $response->assertSee('</i> Comptes', false);
     }
 
     /**
@@ -71,18 +78,24 @@ class NavGroupsTest extends TestCase
             ->assertSee('aria-expanded="true" aria-controls="'.$prefix.'-site"', false)
             ->assertSee('aria-expanded="false" aria-controls="'.$prefix.'-config"', false);
 
-        $this->page($user, route('admin.activity.index'))->assertSee('aria-expanded="true" aria-controls="'.$prefix.'-config"', false);
+        foreach (['admin.users.index', 'admin.roles.index', 'admin.activity.index'] as $staffPage) {
+            $this->page($user, route($staffPage))
+                ->assertSee('aria-expanded="true" aria-controls="'.$prefix.'-staff"', false)
+                ->assertSee('aria-expanded="false" aria-controls="'.$prefix.'-config"', false);
+        }
     }
 
     /**
      * @dataProvider layouts
      */
-    public function test_the_reception_sees_no_configuration_group(string $ui, string $prefix): void
+    public function test_the_reception_sees_no_configuration_nor_staff_group(string $ui, string $prefix): void
     {
         $reception = User::factory()->reception()->create(['ui_mode' => $ui]);
 
-        $response = $this->page($reception, route('admin.dashboard'))->assertDontSee($prefix.'-config', false);
-        foreach (self::CONFIG_LINKS as $name) {
+        $response = $this->page($reception, route('admin.dashboard'))
+            ->assertDontSee($prefix.'-config', false)
+            ->assertDontSee($prefix.'-staff', false);
+        foreach ([...self::CONFIG_LINKS, ...self::STAFF_LINKS] as $name) {
             $response->assertDontSee('href="'.route($name).'"', false);
         }
     }
@@ -92,17 +105,18 @@ class NavGroupsTest extends TestCase
      */
     public function test_a_group_only_holds_the_links_its_user_may_open(string $ui, string $prefix): void
     {
-        // Only « Personnel »: the Configuration group shows (it used to lack its heading in mode complet).
+        // Only the staff accounts: the « Personnel » group shows with that one link, no Configuration.
         $role = Role::create(['name' => 'RH']);
         $role->syncPermissions(['users.manage']);
         $user = User::factory()->create(['ui_mode' => $ui]);
         $user->forceFill(['role_id' => $role->id])->save();
 
         $response = $this->page($user, route('admin.users.index'))
-            ->assertSee('aria-expanded="true" aria-controls="'.$prefix.'-config"', false)
+            ->assertSee('aria-expanded="true" aria-controls="'.$prefix.'-staff"', false)
             ->assertSee('href="'.route('admin.users.index').'"', false)
-            ->assertDontSee($prefix.'-site', false);
-        foreach (array_diff(self::CONFIG_LINKS, ['admin.users.index']) as $name) {
+            ->assertDontSee($prefix.'-site', false)
+            ->assertDontSee($prefix.'-config', false);
+        foreach (array_diff([...self::CONFIG_LINKS, ...self::STAFF_LINKS], ['admin.users.index']) as $name) {
             $response->assertDontSee('href="'.route($name).'"', false);
         }
     }

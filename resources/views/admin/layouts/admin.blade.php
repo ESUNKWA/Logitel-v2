@@ -153,6 +153,7 @@
                          [data-nav-group]); the group of the current page starts open (client request, 2026-11-24). --}}
                     @php($siteOpen = request()->routeIs(...\App\Support\NavGroups::SITE))
                     @php($configOpen = request()->routeIs(...\App\Support\NavGroups::CONFIGURATION))
+                    @php($staffOpen = request()->routeIs(...\App\Support\NavGroups::STAFF))
                     @canany(['site.manage', 'site.stats'])
                         <div class="admin-sidebar__group" data-nav-group>
                             <button type="button" class="admin-sidebar__section admin-sidebar__group-toggle" data-nav-group-toggle aria-expanded="{{ $siteOpen ? 'true' : 'false' }}" aria-controls="sidebar-group-site">
@@ -181,7 +182,7 @@
                             </div>
                         </div>
                     @endcanany
-                    @canany(['rooms.manage', 'settings.manage', 'users.manage', 'roles.manage', 'activity.view', 'catalog.manage'])
+                    @canany(['rooms.manage', 'settings.manage', 'catalog.manage'])
                         <div class="admin-sidebar__group" data-nav-group>
                             <button type="button" class="admin-sidebar__section admin-sidebar__group-toggle" data-nav-group-toggle aria-expanded="{{ $configOpen ? 'true' : 'false' }}" aria-controls="sidebar-group-config">
                                 Configuration <i class="far fa-chevron-down nav-group__chevron" aria-hidden="true"></i>
@@ -227,9 +228,18 @@
                                         <i class="far fa-sliders-h"></i> Paramètres
                                     </a>
                                 @endcan
+                            </div>
+                        </div>
+                    @endcanany
+                    @canany(\App\Support\NavGroups::STAFF_PERMISSIONS)
+                        <div class="admin-sidebar__group" data-nav-group>
+                            <button type="button" class="admin-sidebar__section admin-sidebar__group-toggle" data-nav-group-toggle aria-expanded="{{ $staffOpen ? 'true' : 'false' }}" aria-controls="sidebar-group-staff">
+                                Personnel <i class="far fa-chevron-down nav-group__chevron" aria-hidden="true"></i>
+                            </button>
+                            <div class="admin-sidebar__group-items" id="sidebar-group-staff" @unless ($staffOpen) hidden @endunless>
                                 @can('users.manage')
                                     <a href="{{ route('admin.users.index') }}" class="{{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
-                                        <i class="far fa-user-tie"></i> Personnel
+                                        <i class="far fa-user-tie"></i> Comptes
                                     </a>
                                 @endcan
                                 @can('roles.manage')

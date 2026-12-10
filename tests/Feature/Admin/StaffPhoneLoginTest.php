@@ -28,8 +28,7 @@ class StaffPhoneLoginTest extends TestCase
     private function createStaff(array $data)
     {
         return $this->actingAs($this->manager())->post('/admin/users', [
-            'name' => 'Awa Koné', 'role_id' => Role::where('slug', 'reception')->value('id'),
-            'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD, ...$data,
+            'name' => 'Awa Koné', 'role_id' => Role::where('slug', 'reception')->value('id'), ...$data,
         ]);
     }
 

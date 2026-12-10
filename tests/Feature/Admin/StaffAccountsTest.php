@@ -152,7 +152,7 @@ class StaffAccountsTest extends TestCase
 
     // --- User management ------------------------------------------------------------
 
-    public function test_manager_can_create_a_staff_account(): void
+    public function test_manager_can_create_a_staff_account_with_the_default_password(): void
     {
         $receptionRole = Role::where('slug', 'reception')->firstOrFail();
 
@@ -160,15 +160,77 @@ class StaffAccountsTest extends TestCase
             'name' => 'Awa Koné',
             'email' => 'Awa.Kone@Espace-Katioka.local',
             'role_id' => $receptionRole->id,
-            'password' => self::STRONG_PASSWORD,
-            'password_confirmation' => self::STRONG_PASSWORD,
-        ])->assertRedirect(route('admin.users.index'))->assertSessionHasNoErrors();
+        ])->assertRedirect(route('admin.users.index'))->assertSessionHasNoErrors()
+            ->assertSessionHas('status', fn ($status) => str_contains($status, '« '.User::DEFAULT_PASSWORD.' »'));
 
         $created = User::where('email', 'awa.kone@espace-katioka.local')->firstOrFail();
         $this->assertSame($receptionRole->id, $created->role_id);
         $this->assertTrue($created->is_active);
         $this->assertTrue($created->must_change_password);
-        $this->assertTrue(Hash::check(self::STRONG_PASSWORD, $created->password));
+        $this->assertTrue(Hash::check(User::DEFAULT_PASSWORD, $created->password));
+        $this->assertNotSame(User::DEFAULT_PASSWORD, $created->password); // stored hashed
+    }
+
+    public function test_the_creation_form_has_no_password_field_but_tells_the_default_one(): void
+    {
+        $this->actingAs($this->manager())->get(route('admin.users.create'))->assertOk()
+            ->assertDontSee('name="password"', false)
+            ->assertDontSee('name="password_confirmation"', false)
+            ->assertSee('data-default-password-notice', false)
+            ->assertSee('<strong>'.User::DEFAULT_PASSWORD.'</strong>', false);
+
+        // Editing an account still offers the optional reset.
+        $reception = User::factory()->reception()->create();
+        $this->get(route('admin.users.edit', $reception))->assertOk()
+            ->assertSee('name="password"', false)
+            ->assertDontSee('data-default-password-notice', false);
+    }
+
+    public function test_a_password_sent_with_a_new_account_is_ignored(): void
+    {
+        $this->actingAs($this->manager())->post('/admin/users', [
+            'name' => 'Awa Koné', 'email' => 'awa@espace-katioka.local',
+            'role_id' => Role::where('slug', 'reception')->value('id'),
+            'password' => self::STRONG_PASSWORD, 'password_confirmation' => self::STRONG_PASSWORD, // forged request
+        ])->assertSessionHasNoErrors();
+
+        $created = User::where('email', 'awa@espace-katioka.local')->sole();
+        $this->assertTrue(Hash::check(User::DEFAULT_PASSWORD, $created->password));
+        $this->assertFalse(Hash::check(self::STRONG_PASSWORD, $created->password));
+    }
+
+    public function test_the_default_password_only_opens_the_password_change(): void
+    {
+        $this->actingAs($this->manager())->post('/admin/users', [
+            'name' => 'Awa Koné', 'email' => 'awa@espace-katioka.local', 'role_id' => Role::where('slug', 'reception')->value('id'),
+        ]);
+        $this->post(route('admin.logout'));
+
+        $this->post('/admin/login', ['email' => 'awa@espace-katioka.local', 'password' => User::DEFAULT_PASSWORD])->assertRedirect('/admin');
+        $this->get('/admin')->assertRedirect(route('admin.profile.edit'));          // confined
+        $this->get(route('admin.reservations.index'))->assertRedirect(route('admin.profile.edit'));
+
+        // The default password can't be kept.
+        $this->put(route('admin.profile.password.update'), [
+            'current_password' => User::DEFAULT_PASSWORD, 'password' => User::DEFAULT_PASSWORD, 'password_confirmation' => User::DEFAULT_PASSWORD,
+        ])->assertSessionHasErrors('password');
+        $this->get('/admin')->assertRedirect(route('admin.profile.edit'));
+
+        $this->put(route('admin.profile.password.update'), [
+            'current_password' => User::DEFAULT_PASSWORD, 'password' => self::STRONG_PASSWORD, 'password_confirmation' => self::STRONG_PASSWORD,
+        ])->assertSessionHasNoErrors();
+        $this->get('/admin')->assertOk();
+    }
+
+    public function test_the_default_password_can_never_be_chosen_later(): void
+    {
+        $user = User::factory()->create(['password' => self::STRONG_PASSWORD]);
+
+        $this->actingAs($user)->put(route('admin.profile.password.update'), [
+            'current_password' => self::STRONG_PASSWORD, 'password' => User::DEFAULT_PASSWORD, 'password_confirmation' => User::DEFAULT_PASSWORD,
+        ])->assertSessionHasErrors(['password' => 'Choisissez un mot de passe personnel : le mot de passe par défaut des nouveaux comptes n\'est pas autorisé.']);
+
+        $this->assertTrue(Hash::check(self::STRONG_PASSWORD, $user->fresh()->password));
     }
 
     public function test_manager_can_deactivate_and_reset_a_staff_account(): void

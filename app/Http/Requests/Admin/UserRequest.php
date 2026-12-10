@@ -38,7 +38,11 @@ class UserRequest extends FormRequest
             ...$this->loginIdentifierRules($target instanceof User ? $target : null),
             'role_id' => ['required', 'integer', Rule::exists('roles', 'id')],
             'is_active' => ['sometimes', 'boolean'],
-            'password' => [$target ? 'nullable' : 'required', 'string', 'confirmed', Password::defaults()],
+            // Creation: no password field, the account gets User::DEFAULT_PASSWORD (a password sent
+            // anyway is dropped here, never read). Edition: optional reset, still temporary.
+            'password' => $target instanceof User
+                ? ['nullable', 'string', 'confirmed', Password::defaults()]
+                : ['exclude'],
         ];
     }
 

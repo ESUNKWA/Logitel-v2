@@ -7,8 +7,9 @@ use App\Models\CatalogItem;
 use App\Models\User;
 
 /**
- * The folding menu groups (client request, 2026-11-24): « Site web » and « Configuration » in the
- * « Plus » menu (mode simple) and the sidebar (mode complet). Route patterns of each group's pages:
+ * The folding menu groups (client request, 2026-11-24): « Site web », « Configuration » and
+ * « Personnel » (2026-12-10: staff accounts, roles and the activity log taken out of Configuration)
+ * in the « Plus » menu (mode simple) and the sidebar (mode complet). Route patterns of each group's pages:
  * the group of the current page starts open. One list for both layouts.
  */
 final class NavGroups
@@ -24,12 +25,19 @@ final class NavGroups
         'admin.special-rates.*',
         'admin.perks.*',
         'admin.settings.*',
-        'admin.users.*',
-        'admin.roles.*',
-        'admin.activity.*',
         'admin.catalog.*',
         'admin.venues.*',
     ];
+
+    /** @var list<string> */
+    public const STAFF = [
+        'admin.users.*',
+        'admin.roles.*',
+        'admin.activity.*',
+    ];
+
+    /** Permissions that show the « Personnel » group (each one shows its own link). */
+    public const STAFF_PERMISSIONS = ['users.manage', 'roles.manage', 'activity.view'];
 
     /**
      * Sales services in the menu for `$user`: those she may sell for, once they have an active

@@ -11,13 +11,16 @@ use Illuminate\Validation\Rules\Password;
 
 /**
  * Run at container start-up (docker/entrypoint.sh): on a database with no account at all,
- * creates a default manager (Gérant) so the first login works without any command. Never
- * touches an existing database — as soon as one account exists it does nothing.
+ * creates the default Prestataire account (the software provider: every right of the Gérant
+ * plus the hotel's modules — client request, 2026-12-10) so the first login works without any
+ * command; the provider then creates the hotel's Gérant. Never touches an existing database —
+ * as soon as one account exists it does nothing.
  *
  * Credentials come from the real environment (.env.production), read with getenv() so a
  * cached config can't hide them: ADMIN_EMAIL (default admin@espace-katioka.local) and
- * ADMIN_PASSWORD; without a password a strong random one is generated and printed once in
- * the container logs. Either way the password must be changed at first login.
+ * ADMIN_PASSWORD (Prestataire policy: 12 characters, mixed case and digits, as in
+ * hotel:create-provider); without a password a strong random one is generated and printed once
+ * in the container logs. Either way the password must be changed at first login.
  */
 class EnsureAdminAccount extends Command
 {
@@ -35,9 +38,9 @@ class EnsureAdminAccount extends Command
             return self::SUCCESS;
         }
 
-        $role = Role::query()->where('slug', 'gerant')->first();
-        if (! $role) {
-            $this->error('Rôle « Gérant » introuvable : les migrations doivent être appliquées avant.');
+        $role = Role::query()->where('slug', Role::PROVIDER)->first();
+        if (! $role?->isProvider()) {
+            $this->error('Rôle « Prestataire » introuvable : les migrations doivent être appliquées avant.');
 
             return self::FAILURE;
         }
@@ -48,22 +51,23 @@ class EnsureAdminAccount extends Command
 
         $validator = Validator::make(
             ['email' => $email, 'password' => $password],
-            ['email' => ['required', 'email', 'max:255'], 'password' => ['required', Password::defaults()]],
+            ['email' => ['required', 'email', 'max:255'], 'password' => ['required', self::passwordRule()]],
         );
         if ($validator->fails()) {
             foreach ($validator->errors()->all() as $error) {
                 $this->error("ADMIN_EMAIL / ADMIN_PASSWORD : {$error}");
             }
-            $this->error('Compte administrateur par défaut NON créé. Corrigez .env.production ou utilisez : php artisan hotel:create-manager');
+            $this->error('Compte administrateur par défaut NON créé. Corrigez .env.production ou utilisez : php artisan hotel:create-provider');
 
             return self::FAILURE;
         }
 
-        $user = new User(['name' => 'Administrateur', 'email' => $email, 'password' => $password]);
+        $user = new User(['name' => 'Prestataire', 'email' => $email, 'password' => $password]);
         $user->forceFill(['role_id' => $role->id, 'is_active' => true, 'must_change_password' => true])->save();
 
         $this->newLine();
         $this->info('================ Compte administrateur par défaut créé ================');
+        $this->line('  Rôle         : Prestataire');
         $this->line("  E-mail       : {$email}");
         $this->line('  Mot de passe : '.($given !== '' ? '(celui de ADMIN_PASSWORD dans .env.production)' : $password));
         $this->line('  Le mot de passe devra être changé à la première connexion.');
@@ -73,8 +77,14 @@ class EnsureAdminAccount extends Command
         return self::SUCCESS;
     }
 
+    /** The Prestataire password policy, shared with hotel:create-provider. */
+    public static function passwordRule(): Password
+    {
+        return Password::min(12)->mixedCase()->numbers();
+    }
+
     /**
-     * 16 characters, letters and digits only (easy to type), always meeting Password::defaults()
+     * 16 characters, letters and digits only (easy to type), always meeting passwordRule()
      * (mixed case + digits).
      */
     public static function randomPassword(): string

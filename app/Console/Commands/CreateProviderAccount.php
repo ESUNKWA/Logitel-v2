@@ -6,7 +6,6 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rules\Password;
 
 /**
  * Creates (or resets) the Prestataire account (client request, 2026-11-30): the software
@@ -41,7 +40,7 @@ class CreateProviderAccount extends Command
             [
                 'email' => ['required', 'email', 'max:255'],
                 'name' => ['required', 'string', 'max:255'],
-                'password' => ['required', Password::min(12)->mixedCase()->numbers()],
+                'password' => ['required', EnsureAdminAccount::passwordRule()],
             ],
         );
 

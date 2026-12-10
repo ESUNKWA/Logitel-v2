@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * php artisan hotel:ensure-admin — default manager created at container start on an empty
- * database only, never touching existing accounts.
+ * php artisan hotel:ensure-admin — default Prestataire account created at container start on an
+ * empty database only, never touching existing accounts.
  */
 class EnsureAdminAccountTest extends TestCase
 {
@@ -24,7 +24,7 @@ class EnsureAdminAccountTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_on_an_empty_database_it_creates_a_manager_with_a_random_password(): void
+    public function test_on_an_empty_database_it_creates_a_provider_with_a_random_password(): void
     {
         $this->artisan('hotel:ensure-admin')
             ->expectsOutputToContain('Compte administrateur par défaut créé')
@@ -33,7 +33,8 @@ class EnsureAdminAccountTest extends TestCase
 
         $admin = User::sole();
         $this->assertSame(EnsureAdminAccount::DEFAULT_EMAIL, $admin->email);
-        $this->assertTrue($admin->role->is_system);       // Gérant: every permission
+        $this->assertTrue($admin->role->isProvider());     // Prestataire: Gérant rights + modules
+        $this->assertSame('Prestataire', $admin->name);
         $this->assertTrue($admin->is_active);
         $this->assertTrue((bool) $admin->must_change_password); // forced change at first login
         $this->assertFalse(Hash::check('password', $admin->password));
@@ -67,10 +68,12 @@ class EnsureAdminAccountTest extends TestCase
 
     public function test_a_weak_environment_password_is_refused(): void
     {
-        putenv('ADMIN_PASSWORD=abc'); // under 4 characters
+        foreach (['abc', 'Court2026x', 'tout-en-minuscules-2026', 'SansChiffreDuTout'] as $weak) {
+            putenv("ADMIN_PASSWORD={$weak}"); // Prestataire policy: 12+, mixed case, digits
 
-        $this->artisan('hotel:ensure-admin')->expectsOutputToContain('NON créé')->assertFailed();
-        $this->assertSame(0, User::count());
+            $this->artisan('hotel:ensure-admin')->expectsOutputToContain('NON créé')->assertFailed();
+            $this->assertSame(0, User::count());
+        }
     }
 
     public function test_it_never_touches_an_existing_database(): void
