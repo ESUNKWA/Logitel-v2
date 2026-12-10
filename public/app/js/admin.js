@@ -1364,8 +1364,19 @@
             }
             sharedInput.addEventListener('input', update);
         }
+        // A new mode starts with what is left to pay (client request, 2026-12-10): due minus the
+        // lines already typed. Selected, so the cashier types over it to cash less; empty when the
+        // due amount is unknown or already covered.
         addButton.addEventListener('click', function () {
-            addLine().querySelector('[data-field="amount"]').focus();
+            var owed = due();
+            var remaining = owed === null ? 0 : Math.max(0, owed - total());
+            var amount = addLine().querySelector('[data-field="amount"]');
+            if (remaining > 0.001) {
+                setMoney(amount, remaining);
+                update();
+            }
+            amount.focus();
+            amount.select();
         });
         fillButton.addEventListener('click', function () {
             var owed = due() || 0;
