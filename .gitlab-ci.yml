@@ -112,28 +112,36 @@ sast:
   stage: security
   image: semgrep/semgrep:1.97.0
   needs: []
-  variables:
-    SEMGREP_SEND_METRICS: "off"
   script:
     # Règles PHP, audit de sécurité, failles web courantes (OWASP Top 10), secrets dans le code.
     # Rapport et blocage limités aux constats de niveau ERROR (les WARNING feraient trop de bruit
     # au départ : retirez « --severity ERROR » pour tout voir).
-    # Code de sortie : 0 = rien, 1 = constats (bloquant), 2 = Semgrep a planté (voir le journal
-    # semgrep.log en artefact : règles non téléchargées, mémoire insuffisante, dépôt Git illisible…).
+    #
+    # « --experimental » : moteur OCaml de Semgrep, sans son interface Python. Celle-ci sort en
+    # code 2 sans aucun message sur le runner (diagnostic du 2026-12-10, même avec une règle locale
+    # et sans réseau), alors que le moteur fonctionne. Ce mode écrit son rapport sur la sortie
+    # standard (il ignore --output et --junit-xml-output), d'où la redirection.
+    #
+    # Code de sortie : 0 = rien, 1 = constats (bloquant), 2 = Semgrep a planté. Dans les deux
+    # derniers cas, un second passage affiche les constats ou l'erreur en clair dans le journal.
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
-    - >
-      semgrep scan --config p/php --config p/security-audit --config p/owasp-top-ten --config p/secrets
-      --metrics=off --verbose
-      --exclude vendor --exclude node_modules --exclude storage --exclude public/vendor --exclude 'public/site/**/plugins'
-      --severity ERROR --error
-      --junit-xml-output semgrep-junit.xml --gitlab-sast-output gl-sast-report.json
-      2> semgrep.log || { status=$?; tail -n 60 semgrep.log; exit $status; }
+    - |
+      set -f   # pas d'expansion des motifs (public/site/**/plugins) par le shell
+      ARGS="--experimental --metrics=off
+        --config p/php --config p/security-audit --config p/owasp-top-ten --config p/secrets
+        --exclude vendor --exclude node_modules --exclude storage --exclude public/vendor --exclude public/site/**/plugins
+        --severity ERROR --error"
+      status=0
+      semgrep scan $ARGS --quiet --junit-xml > semgrep-junit.xml || status=$?
+      if [ "$status" -ne 0 ]; then
+        echo "Semgrep a terminé avec le code $status : détail ci-dessous."
+        semgrep scan $ARGS || true
+      fi
+      exit $status
   artifacts:
     when: always
-    paths: [semgrep.log]
     reports:
       junit: semgrep-junit.xml
-      sast: gl-sast-report.json
     expire_in: 1 month
 
 dependencies:
