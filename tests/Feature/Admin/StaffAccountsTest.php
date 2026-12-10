@@ -14,7 +14,7 @@ class StaffAccountsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const STRONG_PASSWORD = 'NouveauMdp2026';
+    private const STRONG_PASSWORD = 'NouveauMdp2026'; // gitleaks:allow (mot de passe de test)
 
     private function manager(): User
     {

@@ -77,7 +77,7 @@ class EnsureAdminAccountTest extends TestCase
     {
         $existing = User::factory()->reception()->create(['email' => 'reception@katioka.ci']);
         putenv('ADMIN_EMAIL=reception@katioka.ci');
-        putenv('ADMIN_PASSWORD=Autre-Pass-2026x');
+        putenv('ADMIN_PASSWORD=Autre-Pass-2026x'); // gitleaks:allow (mot de passe de test)
 
         $this->artisan('hotel:ensure-admin')->expectsOutputToContain('Comptes existants')->assertSuccessful();
         $this->artisan('hotel:ensure-admin')->assertSuccessful(); // every restart: still nothing

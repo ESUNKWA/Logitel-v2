@@ -115,7 +115,7 @@ class ProviderTest extends TestCase
         $this->assertTrue($user->can('modules.manage'));
 
         // Run again: same account, new password.
-        $this->artisan('hotel:create-provider', ['email' => 'support@ekwatech.test', '--name' => 'Ekwatech', '--password' => 'Nouveau2026Secret'])
+        $this->artisan('hotel:create-provider', ['email' => 'support@ekwatech.test', '--name' => 'Ekwatech', '--password' => 'Nouveau2026Secret']) // gitleaks:allow (mot de passe de test)
             ->expectsOutputToContain('Compte réinitialisé')->assertSuccessful();
         $this->assertTrue(Hash::check('Nouveau2026Secret', $user->fresh()->password));
         $this->assertSame(1, User::query()->where('email', 'support@ekwatech.test')->count());
