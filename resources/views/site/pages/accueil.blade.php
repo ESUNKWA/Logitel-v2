@@ -51,7 +51,7 @@
                                 · {{ $nextEvent->location }}
                             @endif
                         </span>
-                        <span class="site-event-bar__cta">Voir les événements <i class="far fa-arrow-right"></i></span>
+                        <span class="site-event-bar__cta">Voir les événementss <i class="far fa-arrow-right"></i></span>
                     </a>
                 </div>
             @endif
