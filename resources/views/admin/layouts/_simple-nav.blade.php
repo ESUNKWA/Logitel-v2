@@ -9,7 +9,8 @@
     // Online booking requests come from the website: none without it (config/modules.php).
     $hasWebsite = \App\Support\Modules::website();
     $pendingBookings = $hasWebsite && auth()->user()->can('reservations.view') ? \App\Models\BookingRequest::query()->pending()->count() : 0;
-    $canConfigure = auth()->user()->canAny(['rooms.manage', 'settings.manage', 'users.manage', 'roles.manage', 'activity.view', 'catalog.manage']);
+    $canConfigure = auth()->user()->canAny(['rooms.manage', 'settings.manage', 'catalog.manage']);
+    $canManageStaff = auth()->user()->canAny(\App\Support\NavGroups::STAFF_PERMISSIONS);
     // The manager's « Plus » menu is long: on phones it drops the desk screens (client request,
     // 2026-10-17) — they stay on wider screens and by their address; the Réception keeps them.
     $deskOnWideScreens = auth()->user()->can('dashboard.revenue') ? 'simple-nav__wide-only' : '';
@@ -17,6 +18,7 @@
     // [data-nav-group]); the group of the current page starts open (client request, 2026-11-24).
     $siteOpen = request()->routeIs(...\App\Support\NavGroups::SITE);
     $configOpen = request()->routeIs(...\App\Support\NavGroups::CONFIGURATION);
+    $staffOpen = request()->routeIs(...\App\Support\NavGroups::STAFF);
 @endphp
 
 <a href="{{ route('admin.dashboard') }}" class="simple-nav__brand" data-initials="{{ $hotelInfo->initials() }}">
@@ -161,8 +163,18 @@
                     @can('settings.manage')
                         <li><a class="dropdown-item" href="{{ route('admin.settings.edit') }}"><i class="far fa-sliders-h"></i> Paramètres</a></li>
                     @endcan
+                </ul>
+            </li>
+        @endif
+        @if ($canManageStaff)
+            <li><hr class="dropdown-divider"></li>
+            <li class="nav-group" data-nav-group>
+                <button type="button" class="dropdown-item nav-group__toggle" data-nav-group-toggle aria-expanded="{{ $staffOpen ? 'true' : 'false' }}" aria-controls="plus-group-staff">
+                    <i class="far fa-users"></i> Personnel <i class="far fa-chevron-down nav-group__chevron" aria-hidden="true"></i>
+                </button>
+                <ul class="nav-group__items list-unstyled" id="plus-group-staff" @unless ($staffOpen) hidden @endunless>
                     @can('users.manage')
-                        <li><a class="dropdown-item" href="{{ route('admin.users.index') }}"><i class="far fa-user-tie"></i> Personnel</a></li>
+                        <li><a class="dropdown-item" href="{{ route('admin.users.index') }}"><i class="far fa-user-tie"></i> Comptes</a></li>
                     @endcan
                     @can('roles.manage')
                         <li><a class="dropdown-item" href="{{ route('admin.roles.index') }}"><i class="far fa-user-shield"></i> Rôles</a></li>
