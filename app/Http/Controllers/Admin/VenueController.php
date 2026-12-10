@@ -56,7 +56,6 @@ class VenueController extends Controller
             'half_day_rate' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'day_rate' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'description' => ['nullable', 'string', 'max:500'],
-            'position' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'is_active' => ['nullable', 'boolean'],
         ], ['name.unique' => 'Une salle porte déjà ce nom.'], [
             'name' => 'nom', 'capacity' => 'capacité', 'half_day_rate' => 'tarif demi-journée', 'day_rate' => 'tarif journée',
@@ -68,7 +67,6 @@ class VenueController extends Controller
             'half_day_rate' => $data['half_day_rate'],
             'day_rate' => $data['day_rate'],
             'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
-            'position' => (int) ($data['position'] ?? 0),
             'is_active' => $request->has('is_active') ? $request->boolean('is_active') : ($venue?->is_active ?? true),
         ];
     }
