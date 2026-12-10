@@ -225,7 +225,7 @@ scan:image:
   image:
     name: aquasec/trivy:$TRIVY_VERSION
     entrypoint: [""]
-  needs: [build:image]
+  needs: ["build:image"]
   variables:
     TRIVY_USERNAME: "$HARBOR_USERNAME"
     TRIVY_PASSWORD: "$HARBOR_PASSWORD"
@@ -254,7 +254,7 @@ dast:
   image:
     name: ghcr.io/zaproxy/zaproxy:2.15.0
     entrypoint: [""]
-  needs: [build:image]
+  needs: ["build:image"]
   variables:
     # Les services se joignent par leur alias (l'application atteint « postgres »).
     FF_NETWORK_PER_BUILD: "true"
@@ -309,13 +309,13 @@ release:image:
   image:
     name: gcr.io/go-containerregistry/crane:debug
     entrypoint: [""]
-  needs: [scan:image, dast]
+  needs: ["scan:image", dast]
   interruptible: false
   script:
     # L'image testée, scannée et passée au DAST devient « latest » (sans la reconstruire).
     - crane auth login "$HARBOR_HOST" --username "$HARBOR_USERNAME" --password "$HARBOR_PASSWORD"
     - crane tag "$IMAGE_CANDIDATE" latest
-    - echo "Publiée : $IMAGE_NAME:latest (= $CI_COMMIT_SHORT_SHA)"
+    - 'echo "Publiée : $IMAGE_NAME:latest (= $CI_COMMIT_SHORT_SHA)"'
 
 # ---------------------------------------------------------------------------------------- deploy
 
@@ -324,7 +324,7 @@ deploy:production:
   image:
     name: curlimages/curl:8.11.1
     entrypoint: [""]   # its entrypoint is « curl »: emptied so GitLab can run the script
-  needs: [release:image]
+  needs: ["release:image"]
   rules:
     # Seulement sur main, quand tout est vert, après un clic sur « Play » dans la pipeline.
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
