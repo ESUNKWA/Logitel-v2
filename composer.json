@@ -109,7 +109,6 @@
                 "PKSA-nrwf-drgv-dtyn": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
                 "PKSA-qvhs-ry2j-51w5": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
                 "PKSA-sr9t-nhyt-2gqs": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-t3j2-z489-s8s7": "laravel/framework, aucun correctif 12.x : non exploitable ici, l'application n'appelle ni whereRelation(), ni wherePivot(), ni whereNot() (garde-fou : tests/Unit/NoVulnerableQueryOperatorsTest.php) ; revue le 2027-03-10",
                 "PKSA-wc5q-4dzj-9kcd": "laravel/framework, plage mal écrite « <12.76.0|<13.46.0 » (le | élargit à toute version < 13.x) : corrigé en 12.76.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
                 "PKSA-xdzw-wz88-g4fr": "laravel/framework, plage mal écrite « <12.76.0|<13.46.0 » (le | élargit à toute version < 13.x) : corrigé en 12.76.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
                 "PKSA-xggw-63vc-6cjz": "laravel/framework, plage mal écrite « <12.72.0|<13.43.0 » (le | élargit à toute version < 13.x) : corrigé en 12.72.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
