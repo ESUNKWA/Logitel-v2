@@ -171,6 +171,15 @@ class Reservation extends Model
         return $this->belongsTo(Guest::class);
     }
 
+    /**
+     * The group booking (company, several rooms at once) this réservation belongs to, if any.
+     * Set only by App\Support\GroupBooking (not fillable).
+     */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(ReservationGroup::class, 'reservation_group_id');
+    }
+
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);

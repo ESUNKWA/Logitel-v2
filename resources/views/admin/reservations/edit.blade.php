@@ -50,6 +50,13 @@
         </div>
     </div>
 
+    @if ($reservation->group)
+        <div class="alert alert-info">
+            <i class="far fa-users me-1"></i> Cette chambre fait partie de la <strong>réservation de groupe {{ $reservation->group->reference() }}</strong>.
+            <a href="{{ route('admin.reservation-groups.show', $reservation->group) }}">Voir le groupe</a>
+        </div>
+    @endif
+
     @if ($reservation->isPendingBooking())
         @php
             $holder = $reservation->takenBy();

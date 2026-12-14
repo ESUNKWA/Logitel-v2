@@ -11,11 +11,17 @@
             <h1><x-admin::kind-icon kind="reservation" />Réservations</h1>
             <div class="dash-subtitle">Séjours réservés à l'avance. Les clients déjà installés sont dans <a href="{{ route('admin.affectations.index') }}">Affectations</a>.</div>
         </div>
-        @can('reservations.manage')
-            <a href="{{ route('admin.reservations.create') }}" class="btn btn-primary">
-                <i class="far fa-plus"></i> Nouvelle réservation
-            </a>
-        @endcan
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ route('admin.reservation-groups.index') }}" class="btn btn-outline-secondary"><i class="far fa-users"></i> Groupes</a>
+            @can('reservations.manage')
+                <a href="{{ route('admin.reservation-groups.create') }}" class="btn btn-outline-primary">
+                    <i class="far fa-building"></i> Réservation de groupe
+                </a>
+                <a href="{{ route('admin.reservations.create') }}" class="btn btn-primary">
+                    <i class="far fa-plus"></i> Nouvelle réservation
+                </a>
+            @endcan
+        </div>
     </div>
 
     @php($pendingBookings = \App\Support\Modules::website() ? \App\Models\BookingRequest::query()->pending()->count() : 0)
@@ -89,6 +95,9 @@
                                     <a href="{{ route('admin.affectations.show', $reservation) }}" class="file-ref">{{ $reservation->reference() }}</a>
                                 @endif
                             </div>
+                            @if ($reservation->group)
+                                <a href="{{ route('admin.reservation-groups.show', $reservation->group) }}" class="badge bg-light text-dark text-decoration-none"><i class="far fa-users"></i> Groupe {{ $reservation->group->reference() }}</a>
+                            @endif
                         </td>
                         {{-- data-search on every cell (DataTables reads it from the first row): the digits too. --}}
                         <td class="text-nowrap" data-search="{{ \App\Support\PhoneFormat::searchText($reservation->guest?->phone) }}">@if ($reservation->guest?->phone)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $reservation->guest->phone) }}"><i class="far fa-phone-alt"></i> {{ \App\Support\PhoneFormat::display($reservation->guest->phone) }}</a>@else — @endif</td>

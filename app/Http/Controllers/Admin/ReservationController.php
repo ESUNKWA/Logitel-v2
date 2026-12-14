@@ -70,7 +70,7 @@ class ReservationController extends Controller
             ->when($room !== '', fn ($query) => $query->whereHas('room', fn ($q) => $q->where('number', $room)));
 
         $reservations = (clone $base)
-            ->with(['guest', 'room', 'invoice', 'creator'])
+            ->with(['guest', 'room', 'invoice', 'creator', 'group'])
             ->whereIn('status', self::FILTERS[$status] ?? self::TABS[$tab]['statuses'])
             // To assign: the nearest arrival first; the others: the latest first.
             ->orderBy('check_in', self::TABS[$tab]['order'])
@@ -209,7 +209,7 @@ class ReservationController extends Controller
             return redirect()->route('admin.affectations.show', $reservation);
         }
 
-        $reservation->load(['guest', 'room.roomType', 'invoice', 'creator']);
+        $reservation->load(['guest', 'room.roomType', 'invoice', 'creator', 'group']);
 
         return view('admin.reservations.edit', [
             'reservation' => $reservation,

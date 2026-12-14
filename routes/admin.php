@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\DutyController;
 use App\Http\Controllers\Admin\ExpenseCategoryController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\FrontDeskController;
+use App\Http\Controllers\Admin\GroupReservationController;
 use App\Http\Controllers\Admin\GuestController;
 use App\Http\Controllers\Admin\HotelInfoController;
 use App\Http\Controllers\Admin\InvoiceController;
@@ -189,6 +190,14 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
         Route::get('/reservations/{reservation}/arrivee', [ReservationController::class, 'arrival'])->middleware('can:reservations.manage')->name('reservations.arrival');
         Route::post('/reservations/{reservation}/check-in', [ReservationController::class, 'checkIn'])->middleware('can:reservations.manage')->name('reservations.check-in');
         Route::post('/reservations/{reservation}/cancel', [ReservationController::class, 'cancel'])->middleware('can:reservations.cancel')->name('reservations.cancel');
+        // Group bookings (company, several rooms at once, rooms picked automatically by type; each
+        // room an ordinary réservation with its own invoice).
+        Route::get('/reservations/groupes', [GroupReservationController::class, 'index'])->middleware('can:reservations.view')->name('reservation-groups.index');
+        Route::get('/reservations/groupes/nouvelle', [GroupReservationController::class, 'create'])->middleware('can:reservations.manage')->name('reservation-groups.create');
+        Route::get('/reservations/groupes/disponibilites', [GroupReservationController::class, 'availability'])->middleware(['can:reservations.manage', 'throttle:120,1'])->name('reservation-groups.availability');
+        Route::post('/reservations/groupes', [GroupReservationController::class, 'store'])->middleware(['can:reservations.manage', 'throttle:30,1'])->name('reservation-groups.store');
+        Route::get('/reservations/groupes/{reservationGroup}', [GroupReservationController::class, 'show'])->whereNumber('reservationGroup')->middleware('can:reservations.view')->name('reservation-groups.show');
+        Route::post('/reservations/groupes/{reservationGroup}/annuler', [GroupReservationController::class, 'cancel'])->whereNumber('reservationGroup')->middleware('can:reservations.cancel')->name('reservation-groups.cancel');
         Route::resource('reservations', ReservationController::class)->except(['show', 'destroy'])
             ->middlewareFor('index', 'can:reservations.view')
             ->middlewareFor(['create', 'store', 'edit', 'update'], 'can:reservations.manage');

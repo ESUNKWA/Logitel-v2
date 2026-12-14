@@ -3390,3 +3390,216 @@
     refresh();
 })();
 
+
+// Group booking (reservation-groups/create, form[data-group-form] — client request, 2026-12-14):
+// the company picker, the lines « room type × number of rooms » (add / remove, re-indexed), and a
+// live check of the free rooms (GET data-availability-url, read only: nothing is held) showing the
+// rooms that would be given, the shortages, the total and the capacity warning. Everything is
+// re-checked and re-picked by the server when the form is sent. Text only (textContent).
+(function () {
+    'use strict';
+
+    var form = document.querySelector('form[data-group-form]');
+    if (!form) {
+        return;
+    }
+    var list = form.querySelector('[data-group-lines]');
+    var template = form.querySelector('[data-group-line-template]');
+    var result = form.querySelector('[data-group-result]');
+    var totalBox = form.querySelector('[data-group-total]');
+    var partialBox = form.querySelector('[data-accept-partial-box]');
+    var payments = form.querySelector('[data-payment-lines]');
+    var unitLabels = {};
+    try { unitLabels = JSON.parse(form.dataset.unitLabels || '{}'); } catch (e) { unitLabels = {}; }
+    var fcfa = function (value) { return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' FCFA'; };
+    var lines = function () { return Array.prototype.slice.call(list.querySelectorAll('[data-group-line]')); };
+    var mode = function () {
+        var checked = form.querySelector('[data-group-mode]:checked');
+        return checked ? checked.value : '';
+    };
+
+    // Company: an existing one or a new one — the other part is hidden and not posted.
+    var applyCompany = function () {
+        var choice = form.querySelector('[data-company-choice]:checked');
+        var isNew = choice && choice.value === 'new';
+        [['[data-company-existing]', !isNew], ['[data-company-new]', isNew]].forEach(function (pair) {
+            var box = form.querySelector(pair[0]);
+            if (!box) {
+                return;
+            }
+            box.hidden = !pair[1];
+            box.querySelectorAll('input, select').forEach(function (field) { field.disabled = !pair[1]; });
+        });
+    };
+    form.querySelectorAll('[data-company-choice]').forEach(function (radio) { radio.addEventListener('change', applyCompany); });
+
+    var reindex = function () {
+        lines().forEach(function (line, i) {
+            line.querySelectorAll('[data-field]').forEach(function (field) {
+                field.name = 'lines[' + i + '][' + field.dataset.field + ']';
+            });
+            line.querySelector('[data-remove-group-line]').hidden = lines().length === 1;
+        });
+    };
+
+    // Types that don't offer the mode can't be chosen; the duration label follows the mode.
+    var applyMode = function () {
+        var current = mode();
+        lines().forEach(function (line) {
+            var select = line.querySelector('[data-field="room_type_id"]');
+            Array.prototype.forEach.call(select.options, function (option) {
+                if (option.value !== '') {
+                    option.disabled = option.dataset[current] !== '1';
+                }
+            });
+            if (select.selectedIndex > 0 && select.options[select.selectedIndex].disabled) {
+                select.value = '';
+            }
+            var unit = line.querySelector('[data-group-unit]');
+            if (unit && unitLabels[current]) {
+                unit.textContent = unitLabels[current];
+            }
+        });
+    };
+
+    var add = function () {
+        var last = lines()[lines().length - 1];
+        var fragment = template.content.cloneNode(true);
+        var line = fragment.querySelector('[data-group-line]');
+        // A starting point: the previous line's arrival and duration (people coming later change them).
+        if (last) {
+            ['arrival_date', 'arrival_time', 'duration'].forEach(function (field) {
+                line.querySelector('[data-field="' + field + '"]').value = last.querySelector('[data-field="' + field + '"]').value;
+            });
+        }
+        list.appendChild(fragment);
+        reindex();
+        applyMode();
+        schedule();
+    };
+    form.querySelector('[data-add-group-line]').addEventListener('click', add);
+    list.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-remove-group-line]');
+        if (button && lines().length > 1) {
+            button.closest('[data-group-line]').remove();
+            reindex();
+            schedule();
+        }
+    });
+
+    var el = function (tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) {
+            node.className = className;
+        }
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+        return node;
+    };
+
+    var setTotal = function (total) {
+        totalBox.textContent = total === null ? '—' : 'Total estimé : ' + fcfa(total);
+        if (payments && payments.paymentLines) {
+            payments.paymentLines.setDue(total === null ? '' : total);
+        }
+    };
+
+    var render = function (data) {
+        result.textContent = '';
+        var shortage = data.shortages && data.shortages.length > 0;
+        var table = el('div', 'group-check__lines');
+        data.lines.forEach(function (line) {
+            var row = el('div', 'group-check__line' + (line.booked < line.requested ? ' is-short' : ''));
+            row.appendChild(el('strong', '', line.type + ' : ' + line.booked + ' / ' + line.requested + ' chambre' + (line.requested > 1 ? 's' : '')));
+            row.appendChild(el('span', 'text-muted', ' — ' + line.arrival + ' → ' + line.departure + ' (' + line.duration + ') — ' + fcfa(line.amount)));
+            if (line.rooms.length) {
+                row.appendChild(el('div', 'small', 'Chambres : ' + line.rooms.join(', ')));
+            }
+            table.appendChild(row);
+        });
+        result.appendChild(table);
+        result.appendChild(el('div', 'fw-semibold mt-2', data.rooms + ' chambre' + (data.rooms > 1 ? 's' : '') + ' sur ' + data.requested + ' demandée' + (data.requested > 1 ? 's' : '')
+            + (data.capacity ? ' · capacité ' + data.capacity + ' adulte' + (data.capacity > 1 ? 's' : '') : '')));
+        (data.shortages || []).forEach(function (text) { result.appendChild(el('div', 'text-danger small', text)); });
+        (data.warnings || []).forEach(function (text) { result.appendChild(el('div', 'text-warning-emphasis small', '⚠ ' + text)); });
+        partialBox.hidden = !shortage;
+        setTotal(data.rooms > 0 ? data.total : null);
+    };
+
+    var renderErrors = function (errors) {
+        result.textContent = '';
+        errors.forEach(function (text) { result.appendChild(el('div', 'text-muted small', text)); });
+        setTotal(null);
+    };
+
+    // Only the latest answer is shown (a slower earlier one is ignored).
+    var counter = 0;
+    var hint = result.innerHTML;
+    var incomplete = function () {
+        return !mode() || lines().some(function (line) {
+            return ['room_type_id', 'quantity', 'arrival_date', 'arrival_time', 'duration'].some(function (field) {
+                return line.querySelector('[data-field="' + field + '"]').value === '';
+            });
+        });
+    };
+    var check = function () {
+        var ticket = ++counter;
+        // Nothing to ask the server until every line has its type, number, arrival and duration.
+        if (incomplete()) {
+            result.innerHTML = hint; // the server-rendered hint (static text)
+            partialBox.hidden = !form.querySelector('[name="accept_partial"]').checked;
+            setTotal(null);
+            return;
+        }
+        var params = new URLSearchParams();
+        new FormData(form).forEach(function (value, key) {
+            if (key === 'pricing_mode' || key === 'expected_people' || key === 'discount_percent' || key.indexOf('lines[') === 0) {
+                params.append(key, value);
+            }
+        });
+        fetch(form.dataset.availabilityUrl + '?' + params.toString(), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            .then(function (response) {
+                return response.json().then(function (body) { return { ok: response.ok, body: body }; });
+            })
+            .then(function (answer) {
+                if (ticket !== counter) {
+                    return;
+                }
+                if (answer.ok) {
+                    render(answer.body);
+                } else {
+                    renderErrors(answer.body && answer.body.errors ? answer.body.errors : ['Vérification impossible pour le moment.']);
+                }
+            })
+            .catch(function () {
+                if (ticket === counter) {
+                    renderErrors(['Vérification impossible pour le moment (connexion).']);
+                }
+            });
+    };
+    var timer = null;
+    var schedule = function () {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(check, 350);
+    };
+
+    form.addEventListener('change', function (event) {
+        if (event.target.matches('[data-group-mode]')) {
+            applyMode();
+        }
+        if (!event.target.closest('[data-payment-lines]') && !event.target.matches('[name="accept_partial"]')) {
+            schedule();
+        }
+    });
+    form.addEventListener('input', function (event) {
+        if (event.target.closest('[data-group-lines]') || event.target.matches('#expected_people, [data-group-discount]')) {
+            schedule();
+        }
+    });
+
+    applyCompany();
+    reindex();
+    applyMode();
+    schedule();
+})();

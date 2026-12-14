@@ -75,6 +75,8 @@ class ActivityLog extends Model
         return match ($this->subject_type) {
             'reservation' => ($file = Reservation::query()->find($this->subject_id))
                 && $viewer->can($file->isStay() ? 'affectations.view' : 'reservations.view') ? $file->fileUrl() : null,
+            'reservation_group' => $viewer->can('reservations.view') && ReservationGroup::query()->whereKey($this->subject_id)->exists()
+                ? route('admin.reservation-groups.show', $this->subject_id) : null,
             'invoice' => $viewer->can('invoices.view') && Invoice::query()->whereKey($this->subject_id)->exists()
                 ? route('admin.invoices.show', $this->subject_id) : null,
             default => null,
