@@ -28,11 +28,11 @@
                 <input type="number" class="form-control @error('capacity') is-invalid @enderror" id="new-capacity" name="capacity" min="1" max="10000" value="{{ old('capacity') }}" required>
             </div>
             <div class="col-md-2">
-                <label class="form-label small" for="new-half">Demi-journée</label>
+                <label class="form-label small" for="new-half">Tarif demi-journée</label>
                 <input type="text" inputmode="numeric" data-money class="form-control @error('half_day_rate') is-invalid @enderror" id="new-half" name="half_day_rate" value="{{ old('half_day_rate') }}" required>
             </div>
             <div class="col-md-2">
-                <label class="form-label small" for="new-day">Journée</label>
+                <label class="form-label small" for="new-day">Tarif journée</label>
                 <input type="text" inputmode="numeric" data-money class="form-control @error('day_rate') is-invalid @enderror" id="new-day" name="day_rate" value="{{ old('day_rate') }}" required>
             </div>
             <div class="col-md-2">
@@ -53,9 +53,8 @@
                     <tr>
                         <th>Nom</th>
                         <th class="catalog-table__small">Capacité</th>
-                        <th class="catalog-table__price">Demi-journée (F)</th>
-                        <th class="catalog-table__price">Journée (F)</th>
-                        <th class="catalog-table__small">Ordre</th>
+                        <th class="catalog-table__price">Tarif demi-journée (F)</th>
+                        <th class="catalog-table__price">Tarif journée (F)</th>
                         <th class="text-center">Active</th>
                         <th class="text-end">Actions</th>
                     </tr>
@@ -71,7 +70,6 @@
                             <td><input type="number" class="form-control form-control-sm" form="{{ $f }}" name="capacity" min="1" max="10000" value="{{ $venue->capacity }}" aria-label="Capacité" required></td>
                             <td><input type="text" inputmode="numeric" data-money class="form-control form-control-sm text-end" form="{{ $f }}" name="half_day_rate" value="{{ $fcfa($venue->half_day_rate) }}" aria-label="Tarif demi-journée" required></td>
                             <td><input type="text" inputmode="numeric" data-money class="form-control form-control-sm text-end" form="{{ $f }}" name="day_rate" value="{{ $fcfa($venue->day_rate) }}" aria-label="Tarif journée" required></td>
-                            <td><input type="number" class="form-control form-control-sm" form="{{ $f }}" name="position" min="0" max="9999" value="{{ $venue->position }}" aria-label="Ordre"></td>
                             <td class="text-center">
                                 <input type="hidden" form="{{ $f }}" name="is_active" value="0">
                                 <input class="form-check-input" type="checkbox" form="{{ $f }}" name="is_active" value="1" @checked($venue->is_active) aria-label="Active">

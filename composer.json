@@ -82,41 +82,6 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
-        },
-        "audit": {
-            "ignore": {
-                "PKSA-16fm-tg19-kz9f": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-273f-gxck-7gpy": "laravel/framework, plage mal écrite « <13.38.0|<12.74.0 » (le | élargit à toute version < 13.x) : corrigé en 12.74.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-2jm5-zg8t-gmsk": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-3hwq-8887-7jyg": "laravel/framework, plage mal écrite « <12.76.0|<13.46.0 » (le | élargit à toute version < 13.x) : corrigé en 12.76.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-3x2y-3rbt-8qtd": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-4wqj-2k6d-zyg3": "laravel/framework, plage mal écrite « <13.26.0|<12.67.0 » (le | élargit à toute version < 13.x) : corrigé en 12.67.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-4zx3-v5y3-4kd2": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-5dj2-fd25-jhbd": "laravel/framework, plage mal écrite « <12.76.0|<13.46.0 » (le | élargit à toute version < 13.x) : corrigé en 12.76.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-6gnv-zb3x-x4nv": "laravel/framework, plage mal écrite « <13.43.0|<12.72.0 » (le | élargit à toute version < 13.x) : corrigé en 12.72.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-72qz-99bg-gc1h": "laravel/framework, plage mal écrite « <12.75.0|<13.45.0 » (le | élargit à toute version < 13.x) : corrigé en 12.75.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-7567-ypy7-f3yn": "laravel/framework, plage mal écrite « <12.74.0|<13.44.1 » (le | élargit à toute version < 13.x) : corrigé en 12.74.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-7fhc-d1t3-wccc": "laravel/framework, plage mal écrite « <12.67.0|<13.26.0 » (le | élargit à toute version < 13.x) : corrigé en 12.67.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-8xww-thk8-8pd2": "laravel/framework, plage mal écrite « <12.75.0|<13.45.0 » (le | élargit à toute version < 13.x) : corrigé en 12.75.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-9k58-88tz-n56v": "laravel/framework, plage mal écrite « <12.75.0|<13.45.0 » (le | élargit à toute version < 13.x) : corrigé en 12.75.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-b41t-wbzk-9q51": "laravel/framework, plage mal écrite « <13.29.0|<12.68.0|>=10.0.0,<10.50.4 » (le | élargit à toute version < 13.x) : corrigé en 12.68.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-c3qv-pyjx-rn63": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-d5tc-s1qs-h781": "laravel/framework, plage mal écrite « <v12.69.0|<v13.30.0 » (le | élargit à toute version < 13.x) : corrigé en 12.69.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-gzfy-jkc7-87gz": "laravel/framework, plage mal écrite « <13.24.0|<12.67.0 » (le | élargit à toute version < 13.x) : corrigé en 12.67.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-h3t8-9js4-fnmt": "laravel/framework, plage mal écrite « <12.76.0|<13.46.0 » (le | élargit à toute version < 13.x) : corrigé en 12.76.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-m5cs-t1y6-qpcs": "laravel/framework, plage mal écrite « <13.12.0|<12.61.1 » (le | élargit à toute version < 13.x) : corrigé en 12.61.1, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-nbbk-znnv-3y2b": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-nrwf-drgv-dtyn": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-qvhs-ry2j-51w5": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-sr9t-nhyt-2gqs": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-t3j2-z489-s8s7": "laravel/framework, aucun correctif 12.x : non exploitable ici, l'application n'appelle ni whereRelation(), ni wherePivot(), ni whereNot() (garde-fou : tests/Unit/NoVulnerableQueryOperatorsTest.php) ; revue le 2027-03-10",
-                "PKSA-wc5q-4dzj-9kcd": "laravel/framework, plage mal écrite « <12.76.0|<13.46.0 » (le | élargit à toute version < 13.x) : corrigé en 12.76.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-xdzw-wz88-g4fr": "laravel/framework, plage mal écrite « <12.76.0|<13.46.0 » (le | élargit à toute version < 13.x) : corrigé en 12.76.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-xggw-63vc-6cjz": "laravel/framework, plage mal écrite « <12.72.0|<13.43.0 » (le | élargit à toute version < 13.x) : corrigé en 12.72.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-yxbx-3c9s-cjt9": "laravel/framework, plage « <v13.40.0 » sans borne 12.x : correctif reporté sur 12.x (résultat signé, ProcessDriver::parseEnvelope en 12.76.0) et Concurrency n'est pas utilisé ; revue le 2027-03-10",
-                "PKSA-zqv1-wb2k-m778": "laravel/framework, plage mal écrite « <12.73.0|<13.43.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10",
-                "PKSA-zz6c-99qn-3hnd": "laravel/framework, plage mal écrite « <13.43.0|<12.73.0 » (le | élargit à toute version < 13.x) : corrigé en 12.73.0, version installée ≥ 12.76.0 ; revue le 2027-03-10"
-            }
         }
     },
     "minimum-stability": "stable",

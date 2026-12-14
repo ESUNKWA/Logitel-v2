@@ -5,7 +5,7 @@
 #   target "dev":            same runtime, the code is bind-mounted by compose.dev.yaml.
 # See DOCKER.md.
 
-FROM dunglas/frankenphp:1-php8.2-bookworm AS base
+FROM dunglas/frankenphp:1-php8.4-trixie AS base
 
 # PHP extensions used by the app: PostgreSQL, exact money maths (bcmath), photos (gd, exif), intl, zip.
 # Then drop the compiler toolchain the base image keeps ($PHPIZE_DEPS: gcc, make, binutils, kernel
@@ -13,9 +13,10 @@ FROM dunglas/frankenphp:1-php8.2-bookworm AS base
 # install-php-extensions marks every installed package as manual, so purging $PHPIZE_DEPS alone only
 # drops the meta-packages: the real compilers, binutils and headers are listed by name (any
 # architecture). Runtime libraries (libicu, libpng, libzip, libgomp…) are not matched and stay.
+# Debian trixie (13) added libsframe1 to binutils; gcc-14-base stays (libgcc-s1 needs it, no tools).
 # Finally apply the Debian security updates published since the base image.
 RUN install-php-extensions pdo_pgsql pgsql bcmath intl exif gd zip opcache pcntl \
-    && apt-get purge -y --auto-remove $PHPIZE_DEPS $(dpkg-query -W -f='${Package}\n' | grep -E '^(binutils.*|libbinutils|libctf.*|libgprofng0|cpp(-[0-9]+)?|gcc-[0-9]+|g\+\+-[0-9]+|lib(gcc|stdc\+\+)-[0-9]+-dev|libc6-dev|libc-dev-bin|linux-libc-dev|libcrypt-dev|libnsl-dev|libtirpc-dev|rpcsvc-proto|lib(asan|tsan|ubsan|hwasan|lsan)[0-9]+|libitm1|libcc1-0|libisl[0-9]+|libmpc3|libmpfr6|m4|pkgconf(-bin)?|libpkgconf3)$') \
+    && apt-get purge -y --auto-remove $PHPIZE_DEPS $(dpkg-query -W -f='${Package}\n' | grep -E '^(binutils.*|libbinutils|libctf.*|libgprofng0|libsframe[0-9]+|cpp(-[0-9]+)?|gcc-[0-9]+|g\+\+-[0-9]+|lib(gcc|stdc\+\+)-[0-9]+-dev|libc6-dev|libc-dev-bin|linux-libc-dev|libcrypt-dev|libnsl-dev|libtirpc-dev|rpcsvc-proto|lib(asan|tsan|ubsan|hwasan|lsan)[0-9]+|libitm1|libcc1-0|libisl[0-9]+|libmpc3|libmpfr6|m4|pkgconf(-bin)?|libpkgconf3)$') \
     && apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*

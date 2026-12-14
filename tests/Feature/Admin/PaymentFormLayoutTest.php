@@ -30,6 +30,18 @@ class PaymentFormLayoutTest extends TestCase
             ->assertSeeInOrder(['Règlement', 'data-booking-preview', 'Acompte', 'data-add-line', 'name="discount_value"', 'data-received-shared'], false);
     }
 
+    public function test_a_new_payment_mode_starts_with_what_is_left_to_pay(): void
+    {
+        // Behaviour checked in a browser (2026-12-10): due 50 000, first line 20 000 → the added
+        // line shows 30 000, selected; nothing when the due is covered, exceeded or unknown.
+        $js = file_get_contents(public_path('app/js/admin.js'));
+
+        $this->assertStringContainsString('var remaining = owed === null ? 0 : Math.max(0, owed - total());', $js);
+        $this->assertStringContainsString('if (remaining > 0.001) {', $js);
+        $this->assertStringContainsString('setMoney(amount, remaining);', $js);
+        $this->assertStringContainsString('amount.select();', $js);
+    }
+
     public function test_the_booking_deposit_is_prefilled_with_the_total_but_stays_optional(): void
     {
         Room::factory()->create(['room_type_id' => RoomType::factory()->create()->id]);

@@ -11,9 +11,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * A new expense (V2). The receipt is mandatory (client decision): a real image (JPG, PNG, WebP —
- * decoded to check it) or a real PDF (magic bytes), ≤ 2 Mo (PHP's limit here; phones' photos are
- * downsized in the browser first). Amount, date and category are re-checked server side.
+ * A new expense (V2). The receipt is optional (client request, 2026-12-10 — it used to be
+ * mandatory); when one is joined it must be a real image (JPG, PNG, WebP — decoded to check it) or
+ * a real PDF (magic bytes), ≤ 2 Mo (PHP's limit here; phones' photos are downsized in the browser
+ * first). Amount, date and category are re-checked server side.
  */
 class ExpenseRequest extends FormRequest
 {
@@ -41,7 +42,7 @@ class ExpenseRequest extends FormRequest
             'source' => ['required', 'string', Rule::enum(ExpenseSource::class)],
             'beneficiary' => ['nullable', 'string', 'max:120'],
             'description' => ['required', 'string', 'min:3', 'max:500'],
-            'receipt' => ['required', 'file', 'max:2048', 'mimes:jpg,jpeg,png,webp,pdf'],
+            'receipt' => ['nullable', 'file', 'max:2048', 'mimes:jpg,jpeg,png,webp,pdf'],
         ];
     }
 
@@ -90,7 +91,6 @@ class ExpenseRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'receipt.required' => 'Le justificatif est obligatoire : prenez le reçu en photo ou joignez un PDF.',
             'receipt.max' => 'Le justificatif ne doit pas dépasser 2 Mo.',
             'receipt.mimes' => 'Le justificatif doit être une photo (JPG, PNG, WebP) ou un PDF.',
             'business_date.before_or_equal' => 'La date ne peut pas être dans le futur.',

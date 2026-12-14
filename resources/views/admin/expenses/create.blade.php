@@ -62,9 +62,9 @@
                 @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="col-12">
-                <label class="form-label" for="receipt">Justificatif <span class="text-danger">(obligatoire)</span></label>
-                <input type="file" class="form-control @error('receipt') is-invalid @enderror" id="receipt" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" required data-receipt-input>
-                <div class="form-text">Photo du reçu ou PDF, 2 Mo au maximum (les photos sont réduites automatiquement).</div>
+                <label class="form-label" for="receipt">Justificatif <span class="text-muted fw-normal">(facultatif)</span></label>
+                <input type="file" class="form-control @error('receipt') is-invalid @enderror" id="receipt" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" data-receipt-input>
+                <div class="form-text">Photo du reçu ou PDF, 2 Mo au maximum (les photos sont réduites automatiquement). Joignez-le si vous l'avez.</div>
                 <div class="small mt-1" data-receipt-status aria-live="polite"></div>
                 <img alt="Aperçu du justificatif" class="expense-receipt-preview mt-2" data-receipt-preview hidden>
                 @error('receipt')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror

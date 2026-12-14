@@ -63,7 +63,7 @@
         }
         ts.clearOptions(function () { return false; });
         Array.prototype.forEach.call(select.options, function (option) {
-            ts.addOption({ value: option.value, text: option.textContent, disabled: option.disabled });
+            ts.addOption({ value: option.value, text: option.textContent, hint: option.dataset.hint || '', disabled: option.disabled });
         });
         ts.setValue(select.selectedIndex >= 0 ? nativeValue.get.call(select) : [], true);
         if (select.disabled && !ts.isDisabled) {
@@ -176,7 +176,14 @@
                 closeAfterSelect: true,
                 refreshThrottle: 50, // local lists: filter as the user types
                 dropdownParent: clipped ? 'body' : null,
+                // An option's data-hint (the réservation form's room rates, 2026-12-10) is a second,
+                // smaller line in the list, searched too; the chosen item shows the label only.
+                searchField: ['text', 'hint'],
                 render: {
+                    option: function (data, escape) {
+                        return '<div>' + escape(data.text)
+                            + (data.hint ? '<small class="ek-select__hint">' + escape(data.hint) + '</small>' : '') + '</div>';
+                    },
                     no_results: function () { return '<div class="no-results">Aucun résultat</div>'; },
                     option_create: function (data, escape) {
                         return '<div class="create">Ajouter « <strong>' + escape(clean(data.input)) + '</strong> »</div>';
@@ -196,6 +203,9 @@
                     select.appendChild(new Option(data && data.text ? data.text : String(value), String(value)));
                 }
             });
+        }
+        if (select.querySelector('option[data-hint]')) {
+            refresh(select); // the options as built by Tom Select carry no hint
         }
         ts.wrapper.classList.add('ek-select');
         if (nativeWidth > 0 && ts.wrapper.offsetWidth < nativeWidth - 1) {

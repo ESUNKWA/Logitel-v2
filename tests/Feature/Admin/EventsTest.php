@@ -271,6 +271,12 @@ class EventsTest extends TestCase
 
     public function test_the_manager_manages_the_venues(): void
     {
+        // Both rates are labelled as rates (client request, 2026-12-10).
+        $this->actingAs($this->manager)->get(route('admin.venues.index'))->assertOk()
+            ->assertSee('for="new-half">Tarif demi-journée</label>', false)
+            ->assertSee('for="new-day">Tarif journée</label>', false)
+            ->assertSeeInOrder(['<th class="catalog-table__price">Tarif demi-journée (F)</th>', '<th class="catalog-table__price">Tarif journée (F)</th>'], false);
+
         $this->actingAs($this->manager)->post(route('admin.venues.store'), ['name' => 'Salle Iroko', 'capacity' => 120, 'half_day_rate' => '150 000', 'day_rate' => '250 000'])
             ->assertRedirect(route('admin.venues.index'));
         $venue = Venue::query()->where('name', 'Salle Iroko')->sole();
@@ -285,6 +291,28 @@ class EventsTest extends TestCase
         $this->assertNull($venue->fresh());
         $this->put(route('admin.venues.update', $this->hall), ['name' => 'Salle Baobab', 'capacity' => 60, 'half_day_rate' => 100000, 'day_rate' => 180000, 'is_active' => '0'])->assertRedirect();
         $this->assertFalse($this->hall->fresh()->is_active);
+    }
+
+    public function test_venues_are_listed_alphabetically_without_an_order_field(): void
+    {
+        // The « Ordre » field is hidden (client request, 2026-12-10): an order typed before is ignored.
+        $this->hall->forceFill(['position' => 9])->save();   // Salle Baobab
+        $this->small->forceFill(['position' => 1])->save();  // Salle Kapok
+        Venue::create(['name' => 'Salle Acacia', 'capacity' => 20, 'half_day_rate' => 40000, 'day_rate' => 70000, 'position' => 5]);
+
+        $page = $this->actingAs($this->manager)->get(route('admin.venues.index'))->assertOk()
+            ->assertDontSee('>Ordre<', false)->assertDontSee('name="position"', false)
+            ->assertSeeInOrder(['value="Salle Acacia"', 'value="Salle Baobab"', 'value="Salle Kapok"'], false);
+        $this->assertSame(['Salle Acacia', 'Salle Baobab', 'Salle Kapok'], Venue::query()->ordered()->pluck('name')->all());
+
+        // The booking form lists them the same way.
+        $this->get(route('admin.events.create'))->assertOk()
+            ->assertSeeInOrder(['Salle Acacia — 20 pers.', 'Salle Baobab — 50 pers.', 'Salle Kapok — 10 pers.'], false);
+
+        // A position sent anyway (old form, forged request) is neither validated nor stored.
+        $this->put(route('admin.venues.update', $this->small), ['name' => 'Salle Kapok', 'capacity' => 10, 'half_day_rate' => 30000, 'day_rate' => 50000, 'position' => 'abc'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(1, $this->small->fresh()->position);
     }
 
     public function test_access_is_per_permission(): void

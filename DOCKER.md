@@ -4,7 +4,7 @@ L'application tourne dans **deux conteneurs** :
 
 | Conteneur | Rôle |
 |---|---|
-| `app` | L'application Laravel servie par **FrankenPHP** (serveur web Caddy + PHP 8.2 dans un seul processus). Sert les pages, les fichiers CSS/JS et les photos. |
+| `app` | L'application Laravel servie par **FrankenPHP** (serveur web Caddy + PHP 8.4 dans un seul processus). Sert les pages, les fichiers CSS/JS et les photos. |
 | `db` | **PostgreSQL 16**. N'est pas exposé sur Internet : seul `app` peut le joindre. |
 
 Les données qui doivent survivre aux mises à jour sont dans des **volumes Docker** :

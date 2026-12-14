@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * « Dépense » (V2): money going out. Requested with a mandatory receipt; the Gérant validates
+ * « Dépense » (V2): money going out. Requested with an optional receipt (mandatory until 2026-12-10); the Gérant validates
  * or refuses it (an expense he records himself is validated at once). Only validated expenses
  * count: month's result, and — when paid from the till — what the receptionist hands over
  * (« Ma recette du jour »). Never deleted: refused / cancelled with a reason. Nothing mass-assignable
@@ -102,7 +102,7 @@ class Expense extends Model
     /**
      * Records a new expense: validated at once when its author may validate, else « à valider ».
      */
-    public static function request(array $attributes, string $receiptPath, string $receiptMime, User $by): self
+    public static function request(array $attributes, ?string $receiptPath, ?string $receiptMime, User $by): self
     {
         $expense = new self($attributes);
         $expense->forceFill([

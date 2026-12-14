@@ -2,7 +2,7 @@
 #
 #   lint       → style du code (Pint), failles connues des dépendances (composer audit)
 #   security   → secrets (Gitleaks), SAST (Semgrep), paquets et Dockerfile (Trivy)
-#   test       → toute la suite PHPUnit, sur PHP 8.2 comme la production
+#   test       → toute la suite PHPUnit, sur PHP 8.4 comme la production
 #   build      → image Docker (cible « prod ») poussée sur Harbor, taguée au commit      [main]
 #   scan       → failles de l'image (Trivy)                                               [main]
 #   dast       → OWASP ZAP sur l'image lancée dans la pipeline (PostgreSQL jetable)       [main]
@@ -198,11 +198,11 @@ dependencies:
 
 tests:
   stage: test
-  image: php:8.2-cli
+  image: php:8.4-cli
   needs: []
   cache:
     key:
-      prefix: tests-php82
+      prefix: tests-php84
       files: [composer.lock]
     paths: [vendor/, .composer-cache/]
   before_script:

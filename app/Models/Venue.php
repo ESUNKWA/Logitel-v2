@@ -64,9 +64,13 @@ class Venue extends Model
         return $query->where('is_active', true);
     }
 
+    /**
+     * Alphabetical (client request, 2026-12-10: the « Ordre » field was hidden — a hotel has only a
+     * few rooms for events). The `position` column is kept, unused, should the need come back.
+     */
     public function scopeOrdered(Builder $query): Builder
     {
-        return $query->orderBy('position')->orderBy('name');
+        return $query->orderBy('name');
     }
 
     /** The rate of a formula (VenueBooking::FORMULA_*). */

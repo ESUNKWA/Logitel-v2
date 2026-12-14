@@ -12,9 +12,9 @@
             <h1><i class="far fa-receipt text-primary me-2"></i>Dépenses</h1>
             <div class="dash-subtitle">
                 @if ($isValidator)
-                    Argent sorti de l'hôtel. Chaque dépense a un justificatif ; celles de la réception attendent votre validation.
+                    Argent sorti de l'hôtel, avec son justificatif quand il a été joint ; les dépenses de la réception attendent votre validation.
                 @else
-                    Vos demandes de dépense, avec leur justificatif. Elles comptent une fois validées par le gérant.
+                    Vos demandes de dépense. Elles comptent une fois validées par le gérant.
                 @endif
             </div>
         </div>
