@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\Department;
 use App\Enums\PricingMode;
 use App\Models\Tax;
 use Illuminate\Foundation\Http\FormRequest;
@@ -9,13 +10,29 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * A tax or fee (Configuration → Taxes et frais). Step 1 (2026-12-16): accommodation only — the
- * other services come with step 2. Bases counting units / people are accommodation-only anyway.
+ * A tax or fee (Configuration → Taxes et frais): accommodation (step 1) and the sales services —
+ * restaurant, bar, beach & pool, meetings & events (step 2) — the hotel offers. Bases counting
+ * units / people are accommodation-only: a tax also on a sales service is a percentage or per invoice.
  */
 class TaxRequest extends FormRequest
 {
-    /** Services a tax may target today. */
-    public const SERVICES = ['hebergement'];
+    /**
+     * Services a tax may target: accommodation and the sales services offered (plus those a tax
+     * being edited already has, so unticking a service in Hôtel never blocks saving it).
+     *
+     * @return list<string>
+     */
+    public function services(): array
+    {
+        $tax = $this->route('tax');
+        $kept = $tax instanceof Tax ? (array) $tax->departments : [];
+
+        return array_values(array_unique([
+            Department::Hebergement->value,
+            ...array_map(fn (Department $d) => $d->value, Department::offeredSalesServices()),
+            ...array_filter($kept, fn ($v) => Department::tryFrom((string) $v) !== null),
+        ]));
+    }
 
     public function authorize(): bool
     {
@@ -45,7 +62,7 @@ class TaxRequest extends FormRequest
             'value' => ['required', 'numeric', 'gt:0', 'max:100000000', 'decimal:0,2'],
             'base' => ['nullable', 'string', Rule::in(array_keys(Tax::BASES))],
             'departments' => ['required', 'array', 'min:1'],
-            'departments.*' => ['string', Rule::in(self::SERVICES)],
+            'departments.*' => ['string', Rule::in($this->services())],
             'modes' => ['nullable', 'array'],
             'modes.*' => ['string', Rule::in(array_map(fn (PricingMode $m) => $m->value, PricingMode::cases()))],
             'position' => ['nullable', 'integer', 'min:0', 'max:999'],
@@ -59,6 +76,11 @@ class TaxRequest extends FormRequest
             function (Validator $validator) {
                 if ($this->input('calculation') === Tax::PERCENT && is_numeric($this->input('value')) && (float) $this->input('value') > 100) {
                     $validator->errors()->add('value', 'Un pourcentage ne peut pas dépasser 100 %.');
+                }
+                $departments = array_filter((array) $this->input('departments', []), 'is_string');
+                if ($this->input('calculation') === Tax::FIXED && in_array($this->input('base'), Tax::UNIT_BASES, true)
+                    && array_diff($departments, [Department::Hebergement->value]) !== []) {
+                    $validator->errors()->add('base', 'Un montant « par unité » ou « par personne et par unité » ne concerne que l\'hébergement : pour les ventes et les salles, choisissez « par facture » ou un pourcentage.');
                 }
                 if ($this->input('calculation') === Tax::FIXED && blank($this->input('base'))) {
                     $validator->errors()->add('base', 'Choisissez sur quoi porte le montant fixe (par facture, par unité ou par personne et par unité).');
@@ -94,7 +116,7 @@ class TaxRequest extends FormRequest
             'name.unique' => 'Une taxe porte déjà ce libellé.',
             'value.gt' => 'La valeur doit être supérieure à zéro.',
             'departments.required' => 'Cochez au moins un service.',
-            'departments.*.in' => 'Pour l\'instant, les taxes s\'appliquent à l\'hébergement uniquement.',
+            'departments.*.in' => 'Ce service n\'est pas proposé par l\'hôtel (Configuration → Hôtel → Services proposés).',
         ];
     }
 

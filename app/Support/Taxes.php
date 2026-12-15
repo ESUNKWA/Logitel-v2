@@ -10,6 +10,7 @@ use App\Models\Tax;
  *  - percentage: of the amount after discount (or of the forfait), rounded to the franc;
  *  - fixed amount: per invoice, per unit (hours, days, nights, séjours) or per person and per unit
  *    — never reduced by a discount.
+ * Nothing is taxed when the amount after discount is zero (free stay, entry included).
  * Mirrored for display only by taxLines() in public/app/js/admin.js.
  */
 final class Taxes
@@ -22,7 +23,11 @@ final class Taxes
     {
         $units = max(1, $units);
         $people = max(1, $people);
-        $net = bccomp($net, '0', 2) > 0 ? bcadd($net, '0', 2) : '0.00';
+        // Nothing sold (a free stay, a pool entry included in the stay): no tax, fixed ones included.
+        if (bccomp($net, '0', 2) <= 0) {
+            return [];
+        }
+        $net = bcadd($net, '0', 2);
         $lines = [];
 
         foreach ($rules ?? [] as $rule) {

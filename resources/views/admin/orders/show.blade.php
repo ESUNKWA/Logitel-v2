@@ -103,7 +103,8 @@
             @if ($catalogue->isEmpty())
                 <p class="text-muted mt-3 mb-0">Le catalogue du restaurant et du bar est vide : demandez au gérant de le compléter.</p>
             @else
-                <form method="POST" action="{{ route('admin.orders.add', $tab) }}" data-sale-form class="mt-3">
+                <form method="POST" action="{{ route('admin.orders.add', $tab) }}" data-sale-form class="mt-3"
+                    data-tax-rules="{{ json_encode(collect($catalogue)->mapWithKeys(fn ($service) => [$service['department']->value => \App\Models\Tax::rulesFor($service['department'])])->all()) }}">
                     @csrf
                     <div class="sale-filter">
                         <div class="input-group">

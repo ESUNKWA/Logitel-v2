@@ -26,7 +26,8 @@
             @endcan
         </div>
     @else
-        <form method="POST" action="{{ route('admin.sales.store', $slug) }}" data-sale-form>
+        <form method="POST" action="{{ route('admin.sales.store', $slug) }}" data-sale-form
+            data-tax-rules="{{ json_encode([$department->value => \App\Models\Tax::rulesFor($department)]) }}">
             @csrf
             <div class="row g-4">
                 <div class="col-lg-7">

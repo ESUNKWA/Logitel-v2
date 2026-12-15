@@ -67,10 +67,11 @@
     <input type="checkbox" class="btn-check" id="tax-dep-hebergement" name="departments[]" value="hebergement" @checked(in_array('hebergement', $selectedDepartments, true))>
     <label class="amenity-chip" for="tax-dep-hebergement"><i class="far {{ \App\Enums\Department::Hebergement->icon() }}"></i> {{ \App\Enums\Department::Hebergement->getLabel() }}</label>
     @foreach (\App\Enums\Department::offeredSalesServices() as $service)
-        <input type="checkbox" class="btn-check" id="tax-dep-{{ $service->value }}" disabled>
-        <label class="amenity-chip text-muted" for="tax-dep-{{ $service->value }}" title="Prochaine étape"><i class="far {{ $service->icon() }}"></i> {{ $service->getLabel() }} <small>(bientôt)</small></label>
+        <input type="checkbox" class="btn-check" id="tax-dep-{{ $service->value }}" name="departments[]" value="{{ $service->value }}" @checked(in_array($service->value, $selectedDepartments, true))>
+        <label class="amenity-chip" for="tax-dep-{{ $service->value }}"><i class="far {{ $service->icon() }}"></i> {{ $service->getLabel() }}</label>
     @endforeach
 </div>
+<p class="form-text mb-0">Ventes et salles : un pourcentage ou un montant fixe « par facture » (chaque vente a sa facture ; une commande du restaurant ou du bar en compte une par service).</p>
 @error('departments')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
 @error('departments.*')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
 
@@ -85,7 +86,7 @@
 @error('modes.*')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
 
 <div class="alert alert-light border mt-4 mb-0 small">
-    <i class="far fa-info-circle"></i> La taxe <strong>s'ajoute au prix</strong> des affectations et réservations enregistrées ensuite (aperçu à la réception, facture, reçu).
+    <i class="far fa-info-circle"></i> La taxe <strong>s'ajoute au prix</strong> des affectations, réservations, ventes et réservations de salle enregistrées ensuite (aperçu, facture, reçu).
     Un dossier garde les taxes en vigueur à sa création, même s'il est prolongé : modifier ou désactiver une taxe ne change jamais une facture déjà établie.
 </div>
 

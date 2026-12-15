@@ -98,6 +98,9 @@
                         @if ((float) $sale->discount_amount > 0)
                             <tr><td>Remise @if ($sale->discount_reason)<span class="small text-muted">— {{ $sale->discount_reason }}</span>@endif</td><td class="text-end text-success text-nowrap">− {{ $fcfa($sale->discount_amount) }} F</td></tr>
                         @endif
+                        @foreach ($sale->invoice?->tax_lines ?? [] as $taxLine)
+                            <tr><td>{{ \App\Support\Taxes::lineLabel($taxLine) }}</td><td class="text-end text-nowrap">+ {{ $fcfa($taxLine['amount'] ?? 0) }} F</td></tr>
+                        @endforeach
                         <tr class="fw-bold"><td>Total</td><td class="text-end text-nowrap">{{ $fcfa($sale->total_amount) }} F</td></tr>
                     </tfoot>
                 </table>

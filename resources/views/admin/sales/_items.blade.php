@@ -15,7 +15,7 @@
                             <button type="button" class="btn btn-outline-secondary" data-qty-step="-1" aria-label="Retirer un « {{ $item->name }} »">−</button>
                             <input type="number" class="form-control text-center" id="item-{{ $item->id }}" name="items[{{ $item->id }}]"
                                 min="0" max="{{ \App\Models\Sale::MAX_QUANTITY }}" step="1" inputmode="numeric"
-                                value="{{ (int) ($oldItems[$item->id] ?? 0) }}" data-sale-qty data-price="{{ (float) $item->price }}">
+                                value="{{ (int) ($oldItems[$item->id] ?? 0) }}" data-sale-qty data-price="{{ (float) $item->price }}" data-department="{{ $item->department?->value }}">
                             <button type="button" class="btn btn-outline-secondary" data-qty-step="1" aria-label="Ajouter un « {{ $item->name }} »">+</button>
                         </div>
                     </div>

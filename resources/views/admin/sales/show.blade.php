@@ -53,6 +53,9 @@
                             <tr><td colspan="3">Sous-total</td><td class="text-end text-nowrap">{{ $fcfa($sale->subtotal) }} F</td></tr>
                             <tr><td colspan="3">Remise @if ($sale->discount_reason)<span class="text-muted small">— {{ $sale->discount_reason }}</span>@endif</td><td class="text-end text-nowrap text-success">− {{ $fcfa($sale->discount_amount) }} F</td></tr>
                         @endif
+                        @foreach ($sale->invoice?->tax_lines ?? [] as $taxLine)
+                            <tr><td colspan="3">{{ \App\Support\Taxes::lineLabel($taxLine) }}</td><td class="text-end text-nowrap">+ {{ $fcfa($taxLine['amount'] ?? 0) }} F</td></tr>
+                        @endforeach
                         <tr class="fw-bold"><td colspan="3">Total</td><td class="text-end text-nowrap">{{ $fcfa($sale->total_amount) }} F</td></tr>
                     </tfoot>
                 </table>

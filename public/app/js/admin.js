@@ -186,7 +186,9 @@
     var taxAmount = function (rules, mode, net, units, people) {
         units = Math.max(1, units || 1);
         people = Math.max(1, people || 1);
-        net = Math.max(0, net);
+        if (!(net > 0)) {
+            return 0; // nothing to pay, no tax (App\Support\Taxes::lines)
+        }
         return rules.reduce(function (sum, rule) {
             if (!rule || (Array.isArray(rule.modes) && rule.modes.indexOf(mode) === -1)) {
                 return sum;
@@ -199,6 +201,8 @@
             return sum + value * quantity;
         }, 0);
     };
+    // Shared with the sale / room-booking previews further down (no mode: every rule applies).
+    window.ekTaxes = { parse: parseRules, amount: taxAmount };
     var occupantsIn = function (scope) {
         var adults = scope ? scope.querySelector('[name="adults"]') : null;
         var children = scope ? scope.querySelector('[name="children"]') : null;
@@ -3349,12 +3353,28 @@
     var fcfa = function (value) { return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F'; };
 
     var refresh = function () {
-        var subtotal = qtys.reduce(function (sum, input) {
-            return sum + Math.max(0, number(input.value)) * (parseFloat(input.dataset.price) || 0);
-        }, 0);
+        // One sale per service (an order round may mix restaurant and bar): taxes per service.
+        var byService = {};
+        qtys.forEach(function (input) {
+            var key = input.dataset.department || '';
+            byService[key] = (byService[key] || 0) + Math.max(0, number(input.value)) * (parseFloat(input.dataset.price) || 0);
+        });
+        var subtotal = Object.keys(byService).reduce(function (sum, key) { return sum + byService[key]; }, 0);
         var discount = Math.min(number(discountInput ? discountInput.value : 0), subtotal);
-        var total = subtotal - discount;
-        totalBox.textContent = 'Total : ' + fcfa(total) + (discount > 0 ? ' (remise de ' + fcfa(discount) + ' déduite)' : '');
+        var tax = 0;
+        if (window.ekTaxes) {
+            var rules = {};
+            try { rules = JSON.parse(form.dataset.taxRules || '{}') || {}; } catch (e) { rules = {}; }
+            Object.keys(byService).forEach(function (key) {
+                // The discount only exists on a single-service sale.
+                var net = byService[key] - (discountInput ? discount : 0);
+                tax += window.ekTaxes.amount(Array.isArray(rules[key]) ? rules[key] : [], null, net, 1, 1);
+            });
+        }
+        var total = subtotal - discount + tax;
+        totalBox.textContent = 'Total : ' + fcfa(total)
+            + (discount > 0 ? ' (remise de ' + fcfa(discount) + ' déduite)' : '')
+            + (tax > 0 ? ' (dont taxes ' + fcfa(tax) + ')' : '');
 
         var charged = room && room.value !== '';
         if (payment) {
@@ -3424,9 +3444,12 @@
         var services = qtys.reduce(function (sum, input) { return sum + Math.max(0, number(input.value)) * (parseFloat(input.dataset.price) || 0); }, 0);
         var subtotal = rate + services;
         var discount = Math.min(number(discountInput ? discountInput.value : 0), subtotal);
-        totalBox.textContent = 'Total : ' + fcfa(subtotal - discount) + (discount > 0 ? ' (remise de ' + fcfa(discount) + ' déduite)' : '');
+        var tax = window.ekTaxes ? window.ekTaxes.amount(window.ekTaxes.parse(form.dataset.taxRules), null, subtotal - discount, 1, 1) : 0;
+        totalBox.textContent = 'Total : ' + fcfa(subtotal - discount + tax)
+            + (discount > 0 ? ' (remise de ' + fcfa(discount) + ' déduite)' : '')
+            + (tax > 0 ? ' (dont taxes ' + fcfa(tax) + ')' : '');
         if (lines && lines.paymentLines) {
-            lines.paymentLines.setDue(subtotal - discount);
+            lines.paymentLines.setDue(subtotal - discount + tax);
         }
     };
 

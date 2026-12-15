@@ -6,8 +6,10 @@ use App\Enums\Department;
 use App\Http\Requests\Admin\Concerns\ValidatesPaymentLines;
 use App\Models\CatalogItem;
 use App\Models\Sale;
+use App\Models\Tax;
 use App\Models\Venue;
 use App\Models\VenueBooking;
+use App\Support\Taxes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -112,7 +114,9 @@ class VenueBookingRequest extends FormRequest
 
                         return;
                     }
-                    $this->checkNotAboveDue($validator, bcsub($subtotal, $this->discount(), 2));
+                    // + the taxes of the room booking (Sale::record(), events).
+                    $net = bcsub($subtotal, $this->discount(), 2);
+                    $this->checkNotAboveDue($validator, bcadd($net, Taxes::amount(Tax::rulesFor(Department::Evenements), $net), 2));
                     $this->checkCashReceivedEntered($validator);
                 }
             },

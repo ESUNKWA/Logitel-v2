@@ -47,6 +47,12 @@
                 <div class="row"><span>Sous-total</span><span>{{ $fcfa($sale->subtotal) }}</span></div>
                 <div class="row"><span>Remise</span><span>− {{ $fcfa($sale->discount_amount) }}</span></div>
             @endif
+            @if (! empty($invoice->tax_lines))
+                <div class="row"><span>Montant hors taxes</span><span>{{ $fcfa($sale->netAmount()) }}</span></div>
+                @foreach ($invoice->tax_lines as $taxLine)
+                    <div class="row"><span>{{ \App\Support\Taxes::lineLabel($taxLine) }}</span><span>{{ $fcfa($taxLine['amount'] ?? 0) }}</span></div>
+                @endforeach
+            @endif
             <div class="row total"><span>TOTAL</span><span>{{ $fcfa($sale->total_amount) }} FCFA</span></div>
 
             @if ($invoice->payments->isNotEmpty())

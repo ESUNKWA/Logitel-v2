@@ -7,6 +7,7 @@ use App\Enums\ReservationStatus;
 use App\Models\Concerns\Audited;
 use App\Models\Concerns\RecordsCreator;
 use App\Support\Audit;
+use App\Support\Taxes;
 use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -48,6 +49,8 @@ class Sale extends Model
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
+            'tax_rules' => 'array',
+            'tax_amount' => 'decimal:2',
         ];
     }
 
@@ -224,6 +227,9 @@ class Sale extends Model
             }
 
             $discount = self::checkedDiscount($discount, $subtotal);
+            // Taxes in force for the service (client request, 2026-12-16), kept by the sale.
+            $rules = Tax::rulesFor($department) ?: null;
+            $taxLines = Taxes::lines($rules, bcsub($subtotal, $discount, 2));
 
             $sale = new self;
             $sale->forceFill([
@@ -234,7 +240,9 @@ class Sale extends Model
                 'subtotal' => $subtotal,
                 'discount_amount' => $discount,
                 'discount_reason' => bccomp($discount, '0', 2) > 0 && $discountReason !== null && trim($discountReason) !== '' ? trim($discountReason) : null,
-                'total_amount' => bcsub($subtotal, $discount, 2),
+                'total_amount' => bcadd(bcsub($subtotal, $discount, 2), Taxes::total($taxLines), 2),
+                'tax_rules' => $rules,
+                'tax_amount' => Taxes::total($taxLines),
                 'status' => self::STATUS_VALID,
             ]);
             // Journal line written once the invoice exists: it names the sale by its number.
@@ -242,7 +250,7 @@ class Sale extends Model
             $sale->writeLines($lines);
 
             $invoice = new Invoice(['number' => Invoice::generateNumber(), 'issued_at' => now()->toDateString(), 'amount' => $sale->total_amount, 'status' => 'impayee']);
-            $invoice->forceFill(['sale_id' => $sale->id, 'department' => $department->value])->save();
+            $invoice->forceFill(['sale_id' => $sale->id, 'department' => $department->value, 'tax_lines' => $taxLines ?: null, 'tax_amount' => Taxes::total($taxLines)])->save();
             // A sale of 0 F (e.g. a pool entry included in the stay) is settled from the start.
             $invoice->recalculateStatus();
 
@@ -271,7 +279,9 @@ class Sale extends Model
 
             [$lines, $subtotal] = self::priceLines($sale->department, $quantities, $extraLines);
             $discount = self::checkedDiscount($discount, $subtotal);
-            $total = bcsub($subtotal, $discount, 2);
+            // Re-taxed with the sale's own taxes (never those configured since).
+            $taxLines = Taxes::lines($sale->tax_rules, bcsub($subtotal, $discount, 2));
+            $total = bcadd(bcsub($subtotal, $discount, 2), Taxes::total($taxLines), 2);
 
             $paid = $invoice->amountPaid();
             if (bccomp($total, $paid, 2) < 0) {
@@ -285,10 +295,11 @@ class Sale extends Model
                 'discount_amount' => $discount,
                 'discount_reason' => bccomp($discount, '0', 2) > 0 && $discountReason !== null && trim($discountReason) !== '' ? trim($discountReason) : null,
                 'total_amount' => $total,
+                'tax_amount' => Taxes::total($taxLines),
                 'label' => $label !== null && trim($label) !== '' ? trim($label) : $sale->label,
             ])->save();
 
-            $invoice->forceFill(['amount' => $total])->save();
+            $invoice->forceFill(['amount' => $total, 'tax_lines' => $taxLines ?: null, 'tax_amount' => Taxes::total($taxLines)])->save();
             $invoice->recalculateStatus();
 
             $this->setRawAttributes($sale->getAttributes(), true);
@@ -340,6 +351,12 @@ class Sale extends Model
         }
 
         return $discount;
+    }
+
+    /** The amount before taxes (subtotal − discount). */
+    public function netAmount(): string
+    {
+        return bcsub((string) $this->total_amount, (string) ($this->tax_amount ?? '0'), 2);
     }
 
     /** @param  list<array<string, mixed>>  $lines */

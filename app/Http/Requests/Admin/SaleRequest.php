@@ -6,6 +6,8 @@ use App\Enums\Department;
 use App\Http\Requests\Admin\Concerns\ValidatesPaymentLines;
 use App\Models\CatalogItem;
 use App\Models\Sale;
+use App\Models\Tax;
+use App\Support\Taxes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -91,7 +93,9 @@ class SaleRequest extends FormRequest
 
                         return;
                     }
-                    $this->checkNotAboveDue($validator, bcsub($subtotal, $discount, 2));
+                    // + the taxes the sale will take (Sale::record()).
+                    $net = bcsub($subtotal, $discount, 2);
+                    $this->checkNotAboveDue($validator, bcadd($net, Taxes::amount(Tax::rulesFor($this->department()), $net), 2));
                     $this->checkCashReceivedEntered($validator);
                 }
             },

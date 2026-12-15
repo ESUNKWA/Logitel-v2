@@ -40,7 +40,7 @@ class Tax extends Model
         self::PER_PERSON_UNIT => 'par personne et par unité',
     ];
 
-    /** Bases counting units / people only make sense for accommodation. */
+    /** Bases counting units / people only make sense for accommodation (sales: percentage or per invoice). */
     public const UNIT_BASES = [self::PER_UNIT, self::PER_PERSON_UNIT];
 
     protected $fillable = [
@@ -113,9 +113,10 @@ class Tax extends Model
     public function isUsed(): bool
     {
         // Snapshots are written by json_encode (no spaces): {"id":5,"name":…}.
-        return Reservation::query()->whereNotNull('tax_rules')
-            ->whereRaw('CAST(tax_rules AS TEXT) LIKE ?', ['%"id":'.(int) $this->id.',%'])
-            ->exists();
+        $needle = '%"id":'.(int) $this->id.',%';
+
+        return Reservation::query()->whereNotNull('tax_rules')->whereRaw('CAST(tax_rules AS TEXT) LIKE ?', [$needle])->exists()
+            || Sale::query()->whereNotNull('tax_rules')->whereRaw('CAST(tax_rules AS TEXT) LIKE ?', [$needle])->exists();
     }
 
     public function appliesTo(Department $department, ?PricingMode $mode = null): bool

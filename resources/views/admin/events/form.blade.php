@@ -32,7 +32,8 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ $editing ? route('admin.events.update', $booking) : route('admin.events.store') }}" data-event-form>
+    <form method="POST" action="{{ $editing ? route('admin.events.update', $booking) : route('admin.events.store') }}" data-event-form
+        data-tax-rules="{{ json_encode($editing ? ($booking->sale?->tax_rules ?? []) : \App\Models\Tax::rulesFor(\App\Enums\Department::Evenements)) }}">
         @csrf
         @if ($editing)
             @method('PUT')
