@@ -42,6 +42,10 @@ return [
     // this many minutes; past that, if the réception hasn't handled it, the room is released.
     'request_expiry_minutes' => 30,
 
+    // Group bookings: a room still waiting for its employee is flagged « en retard » (silent alert
+    // for the Réception and the Gérant) this many minutes after its planned arrival.
+    'group_arrival_grace_minutes' => 60,
+
     // Affectations deleted by the Gérant wait this many days in the « Corbeille » (restorable),
     // then are erased for good automatically (the deletion log stays).
     'trash_retention_days' => 30,

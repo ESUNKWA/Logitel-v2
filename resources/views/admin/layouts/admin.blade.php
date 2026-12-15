@@ -309,7 +309,10 @@
                          (admin.js, #swalFlash) instead of the alert boxes below. --}}
                     @php($useSweetAlert = \Illuminate\Support\Facades\View::hasSection('sweetalert'))
                     @if ($useSweetAlert)
-                        <script type="application/json" id="swalFlash">@json(['status' => session('status'), 'errors' => $errors->all()])</script>
+                        {{-- Through a variable: @json splits its argument on commas, so an inline array
+                             would lose the JSON_HEX_* options (« </script> » in a message could break out). --}}
+                        @php($swalFlash = ['status' => session('status'), 'errors' => $errors->all()])
+                        <script type="application/json" id="swalFlash">@json($swalFlash)</script>
                     @endif
                     @if (session('status') && ! $useSweetAlert)
                         <div class="alert alert-success">{{ session('status') }}</div>
@@ -372,6 +375,11 @@
         @can('affectations.manage')
             {{-- New guest requests (sent from their phone), filled by public/js/admin.js (polls every 15 s). --}}
             <div class="request-alerts" id="requestAlerts" data-feed-url="{{ route('admin.stay-requests.feed') }}" aria-live="polite"></div>
+        @endcan
+
+        @can('alerts.group_arrivals')
+            {{-- Group bookings: employees expected but not arrived yet (silent, public/js/admin.js polls every 60 s). --}}
+            <div class="group-arrival-alerts" id="groupArrivalAlerts" data-feed-url="{{ route('admin.alerts.group-arrivals') }}" data-groups-url="{{ auth()->user()->can('reservations.view') ? route('admin.reservation-groups.index') : '' }}" aria-live="polite"></div>
         @endcan
 
         <script src="{{ asset('vendor/bootstrap/popper.min.js') }}"></script>

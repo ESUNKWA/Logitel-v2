@@ -21,15 +21,15 @@ class CheckoutAlertController extends Controller
 
         $alerts = Reservation::query()
             ->overdueCheckouts()
-            ->with(['room.roomType', 'guest', 'invoice.payments'])
+            ->with(['room.roomType', 'guest', 'occupant', 'invoice.payments'])
             ->orderBy('check_out')
             ->get()
             ->map(fn (Reservation $stay) => [
                 'id' => $stay->id,
                 'room' => $stay->room?->number,
                 'room_type' => $stay->room?->roomType?->name,
-                'guest' => $stay->guest?->fullName(),
-                'phone' => $stay->guest?->phone,
+                'guest' => $stay->clientLabel(),
+                'phone' => $stay->contactPhone(),
                 'mode' => $stay->pricing_mode->getLabel(),
                 'billing' => $stay->billingLabel(),
                 'check_in' => $stay->check_in->format('d/m/Y H\\hi'),

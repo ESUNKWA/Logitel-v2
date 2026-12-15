@@ -197,6 +197,13 @@ class FileTrash
                 $reservation['special_rate_id'] = null;
             }
 
+            // A group or an occupant removed meanwhile: only the link goes.
+            foreach (['reservation_group_id' => 'reservation_groups', 'occupant_guest_id' => 'guests'] as $column => $table) {
+                if (! empty($reservation[$column]) && ! DB::table($table)->where('id', $reservation[$column])->exists()) {
+                    $reservation[$column] = null;
+                }
+            }
+
             DB::table('reservations')->insert(self::columnsOf('reservations', $reservation));
 
             if (is_array($payload['invoice'] ?? null)) {

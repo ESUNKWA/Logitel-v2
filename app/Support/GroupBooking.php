@@ -6,10 +6,12 @@ use App\Enums\PaymentMethod;
 use App\Enums\PricingMode;
 use App\Enums\ReservationStatus;
 use App\Enums\RoomStatus;
+use App\Models\Guest;
 use App\Models\Reservation;
 use App\Models\ReservationGroup;
 use App\Models\Room;
 use App\Models\RoomType;
+use App\Models\StayRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -342,5 +344,95 @@ final class GroupBooking
             }
             $reservations[$r]->invoice->settle($settle, now(), 'Acompte réservation de groupe '.$group->reference());
         }
+    }
+
+    /**
+     * Step 2 (client request, 2026-12-15): why this room of a group can't be attributed to an
+     * employee now, or null. Same rule as a réservation's arrival (« Affecter »): not attributed
+     * nor cancelled yet, planned arrival by the end of the business day (an employee coming earlier
+     * than planned is refused), period not over, room physically free.
+     */
+    public static function attributionError(Reservation $reservation): ?string
+    {
+        $room = 'N°'.$reservation->room?->number;
+
+        return match (true) {
+            $reservation->status === ReservationStatus::Annulee => "La chambre {$room} a été annulée dans ce groupe.",
+            ! $reservation->isPendingBooking() => "La chambre {$room} est déjà attribuée"
+                .($reservation->occupant ? ' à '.$reservation->occupant->fullName() : '').'.',
+            $reservation->check_in->greaterThanOrEqualTo(BusinessDay::current()[1]) => "La chambre {$room} est prévue à partir du "
+                .$reservation->check_in->format('d/m/Y à H\hi').' : le salarié ne peut pas encore y être installé.',
+            $reservation->check_out->lessThanOrEqualTo(now()) => "La période réservée pour la chambre {$room} est terminée : reportez cette réservation avant d'y installer un salarié.",
+            $reservation->room?->status !== RoomStatus::Disponible => "La chambre {$room} est « {$reservation->room?->status?->getLabel()} » : elle doit être disponible pour accueillir le salarié.",
+            default => null,
+        };
+    }
+
+    /**
+     * Attributes one room of the group to an arriving employee: the employee is recorded as the
+     * room's occupant (the company stays its client and payer) and the réservation is checked in
+     * — it becomes an affectation, the room « occupée » — exactly like a réservation's arrival.
+     * Nothing is cashed (the company settles its invoices). Locked: a room is attributed once.
+     *
+     * @param  array{last_name: string, first_name: ?string, phone: string}  $person
+     *
+     * @throws ValidationException
+     */
+    public static function attribute(ReservationGroup $group, int $reservationId, array $person): Reservation
+    {
+        return DB::transaction(function () use ($group, $reservationId, $person) {
+            /** @var Reservation $reservation */
+            $reservation = $group->reservations()->whereKey($reservationId)->lockForUpdate()->firstOrFail();
+            $reservation->load(['room', 'occupant']);
+
+            if ($error = self::attributionError($reservation)) {
+                throw ValidationException::withMessages(['reservation_id' => $error]);
+            }
+
+            // Same re-check as any arrival, on the locked room row.
+            $room = Room::lockAvailable($reservation->room_id, $reservation->check_in, $reservation->check_out, $reservation->id, 'reservation_id');
+            if ($room->status !== RoomStatus::Disponible) {
+                throw ValidationException::withMessages(['reservation_id' => "La chambre N°{$room->number} n'est plus disponible."]);
+            }
+
+            $occupant = self::occupantFor($person);
+            $reservation->occupant_guest_id = $occupant->id;
+            $reservation->status = ReservationStatus::Enregistree;
+            $reservation->save();
+            $reservation->setRelation('occupant', $occupant);
+
+            Audit::record('reservation_group.attributed', 'dossier', 'Attribution : chambre N°'.$room->number.' à '.$occupant->fullName()
+                .' (groupe '.$group->reference().', '.$reservation->reference().')', 'reservation_group', (int) $group->id, $group->reference());
+
+            return $reservation;
+        });
+    }
+
+    /**
+     * The employee's client record: an existing natural person with the same phone and last name
+     * (never someone else who merely shares the number), else a new one.
+     *
+     * @param  array{last_name: string, first_name: ?string, phone: string}  $person
+     */
+    private static function occupantFor(array $person): Guest
+    {
+        $lastName = trim($person['last_name']);
+        $firstName = trim((string) ($person['first_name'] ?? ''));
+        $phone = trim($person['phone']);
+        $digits = StayRequest::normalizePhone($phone);
+
+        $existing = $digits === '' ? null : Guest::query()
+            ->where('type', Guest::TYPE_PERSON)
+            ->whereRaw("replace(replace(replace(replace(phone, ' ', ''), '.', ''), '-', ''), '/', '') = ?", [$digits])
+            ->whereRaw('lower(last_name) = ?', [mb_strtolower($lastName)])
+            ->orderByDesc('id')
+            ->first();
+
+        return $existing ?? Guest::create([
+            'type' => Guest::TYPE_PERSON,
+            'last_name' => $lastName,
+            'first_name' => $firstName,
+            'phone' => $phone,
+        ]);
     }
 }

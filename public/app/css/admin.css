@@ -3881,3 +3881,73 @@ form[data-live-search].is-searching .input-group-text i { animation: live-search
 .group-check { padding: .75rem 1rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; background: var(--bs-light); }
 .group-check__line + .group-check__line { margin-top: .5rem; }
 .group-check__line.is-short strong { color: var(--bs-danger); }
+
+/* ------------------------------------------------------------------ Group bookings: employees not arrived yet (silent alert) */
+.group-arrival-alerts {
+    position: fixed;
+    left: 18px;
+    bottom: 18px;
+    z-index: 1080;
+    width: 340px;
+    max-width: calc(100vw - 36px);
+    max-height: calc(50vh - 40px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Red (client request, 2026-12-15), like the other urgent alerts — but still, no pulse nor sound. */
+.group-arrival-alert {
+    background: #fdecee;
+    border: 1px solid rgba(var(--ek-danger-rgb), .45);
+    border-left: 6px solid var(--ek-danger);
+    border-radius: 14px;
+    box-shadow: var(--ek-shadow-lg);
+    padding: 12px 14px;
+}
+
+.group-arrival-alert__title {
+    font-weight: 800;
+    color: #b53441;
+    margin-bottom: 4px;
+}
+
+.group-arrival-alert__title::before {
+    content: '\f0c0'; /* fa-users */
+    font-family: 'Font Awesome 5 Pro';
+    font-weight: 900;
+    margin-right: 8px;
+}
+
+.group-arrival-alert__details {
+    font-size: .85rem;
+    color: #7a1f29;
+    margin: 0 0 10px;
+    line-height: 1.5;
+}
+
+@media (max-width: 860px) {
+    .group-arrival-alerts {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+        bottom: calc(84px + env(safe-area-inset-bottom));
+        max-height: 34vh;
+        gap: 6px;
+    }
+
+    /* Phones / installed app: compact cards, so the page stays usable under them. */
+    .group-arrival-alert { padding: 8px 10px; border-left-width: 5px; border-radius: 12px; }
+    .group-arrival-alert__title { font-size: .85rem; margin-bottom: 2px; }
+    .group-arrival-alert__details { font-size: .78rem; margin-bottom: 6px; line-height: 1.35; }
+    .group-arrival-alert .btn { padding: 2px 10px; font-size: .78rem; }
+}
+
+/* Never over a window being filled in (attribution, assignment…): back once it closes. */
+body.modal-open .group-arrival-alerts { display: none; }
+
+@media print {
+    .group-arrival-alerts { display: none !important; }
+}

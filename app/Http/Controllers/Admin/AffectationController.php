@@ -72,7 +72,7 @@ class AffectationController extends Controller
         $paid = (float) Payment::query()->whereHas('invoice', fn (Builder $q) => $q->whereIn('reservation_id', $ids))->sum('amount');
 
         $affectations = $query
-            ->with(['guest', 'room.roomType', 'creator', 'invoice' => fn ($q) => $q->withSum('payments', 'amount')])
+            ->with(['guest', 'occupant', 'room.roomType', 'creator', 'invoice' => fn ($q) => $q->withSum('payments', 'amount')])
             ->tap(fn (Builder $q) => $this->applySort($q, $filters))
             ->paginate(15)
             ->withQueryString();
@@ -129,13 +129,15 @@ class AffectationController extends Controller
     {
         if ($filters['q'] !== '') {
             $needle = '%'.mb_strtolower($filters['q']).'%';
-            // The ORs are grouped so they stay inside the guest relation's constraint.
-            $query->whereHas('guest', fn (Builder $g) => $g->where(fn (Builder $w) => $w
+            // The ORs are grouped so they stay inside each relation's constraint: the client, or
+            // the employee occupying the room of a group booking.
+            $matches = fn (Builder $g) => $g->where(fn (Builder $w) => $w
                 ->whereRaw('lower(first_name) like ?', [$needle])
                 ->orWhereRaw('lower(last_name) like ?', [$needle])
                 ->orWhereRaw("lower(first_name || ' ' || last_name) like ?", [$needle])
                 ->orWhereRaw('lower(company_name) like ?', [$needle])
-                ->orWhere('phone', 'like', '%'.$filters['q'].'%')));
+                ->orWhere('phone', 'like', '%'.$filters['q'].'%'));
+            $query->where(fn (Builder $w) => $w->whereHas('guest', $matches)->orWhereHas('occupant', $matches));
         }
 
         // Entry period, by business day (journée commerciale).
@@ -180,7 +182,7 @@ class AffectationController extends Controller
     {
         abort_unless($affectation->isStay(), 404);
 
-        $affectation->load(['guest', 'room.roomType', 'invoice.payments', 'creator', 'checkedInBy', 'checkedOutBy', 'cancelledBy', 'stayRequest', 'discountedBy']);
+        $affectation->load(['guest', 'occupant', 'group', 'room.roomType', 'invoice.payments', 'creator', 'checkedInBy', 'checkedOutBy', 'cancelledBy', 'stayRequest', 'discountedBy']);
 
         // Forfaits of the stay's entry day for its mode (shown next to the duration; an extension
         // or shortening gets the matching one again). Réservations never get one.

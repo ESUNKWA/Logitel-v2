@@ -39,6 +39,7 @@ class SettingsRequest extends FormRequest
             'stay_checkout_time' => ['sometimes', 'required', 'date_format:H:i'],
             'cleaning_buffer_minutes' => ['required', 'integer', 'min:0', 'max:240'],
             'request_expiry_minutes' => ['sometimes', 'required', 'integer', 'min:5', 'max:240'],
+            'group_arrival_grace_minutes' => ['sometimes', 'required', 'integer', 'min:0', 'max:1440'],
             // Customer receipt (absent from older forms/tests = left unchanged)
             'receipt_width' => ['sometimes', 'required', 'integer', 'in:58,80'],
             'receipt_footer' => ['sometimes', 'nullable', 'string', 'max:200'],
@@ -97,6 +98,7 @@ class SettingsRequest extends FormRequest
             'stay_checkout_time' => 'heure de fin du séjour',
             'cleaning_buffer_minutes' => 'délai de ménage',
             'request_expiry_minutes' => 'délai de traitement des demandes',
+            'group_arrival_grace_minutes' => 'tolérance des arrivées de groupe',
             'receipt_width' => 'largeur du rouleau',
             'receipt_footer' => 'message de bas de reçu',
             'training_url' => 'adresse de l\'environnement de formation',

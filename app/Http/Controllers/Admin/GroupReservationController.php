@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\PricingMode;
 use App\Enums\ReservationStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\GroupAttributionRequest;
 use App\Http\Requests\Admin\GroupReservationRequest;
 use App\Models\Guest;
 use App\Models\Reservation;
@@ -35,6 +36,8 @@ class GroupReservationController extends Controller
                 'reservations',
                 'reservations as active_count' => fn ($q) => $q->where('status', '!=', ReservationStatus::Annulee),
                 'reservations as arrived_count' => fn ($q) => $q->whereIn('status', [ReservationStatus::Enregistree, ReservationStatus::Terminee]),
+                // Step 3: employees expected past the tolerance and not arrived yet.
+                'reservations as late_count' => fn ($q) => $q->lateGroupArrivals(),
             ])
             ->withSum(['reservations as total' => fn ($q) => $q->where('status', '!=', ReservationStatus::Annulee)], 'total_amount')
             ->withMin('reservations as first_arrival', 'check_in')
@@ -129,7 +132,7 @@ class GroupReservationController extends Controller
     {
         $reservationGroup->load(['guest', 'creator', 'cancelledBy']);
         $reservations = $reservationGroup->reservations()
-            ->with(['room.roomType', 'invoice.payments'])
+            ->with(['room.roomType', 'invoice.payments', 'occupant', 'checkedInBy'])
             ->orderBy('check_in')
             ->orderBy('id')
             ->get()
@@ -152,7 +155,25 @@ class GroupReservationController extends Controller
                 'paidAll' => (float) $reservations->sum(fn (Reservation $r) => (float) $r->invoice?->amountPaid()),
             ],
             'pendingCount' => $reservations->filter(fn (Reservation $r) => $r->isPendingBooking())->count(),
+            // Step 2: rooms waiting for their employee (with why they can't be attributed yet),
+            // rooms attributed (the employee arrived) and cancelled ones.
+            'pending' => $pending = $reservations->filter(fn (Reservation $r) => $r->isPendingBooking())->values(),
+            'reasons' => $pending->mapWithKeys(fn (Reservation $r) => [$r->id => GroupBooking::attributionError($r)]),
+            'attributed' => $reservations->filter(fn (Reservation $r) => $r->hasStarted())->values(),
+            'cancelled' => $reservations->filter(fn (Reservation $r) => $r->status === ReservationStatus::Annulee)->values(),
         ]);
+    }
+
+    /**
+     * An employee arrives (step 2, client request 2026-12-15): one of the group's rooms is
+     * attributed to him or her and checked in. Nothing is cashed: the company settles its invoices.
+     */
+    public function attribute(GroupAttributionRequest $request, ReservationGroup $reservationGroup): RedirectResponse
+    {
+        $stay = GroupBooking::attribute($reservationGroup, (int) $request->validated('reservation_id'), $request->person());
+
+        return redirect()->route('admin.reservation-groups.show', $reservationGroup)
+            ->with('status', 'Chambre N°'.$stay->room->number.' attribuée à '.$stay->occupant->fullName().' : le salarié est installé ('.$stay->reference().').');
     }
 
     public function cancel(ReservationGroup $reservationGroup): RedirectResponse

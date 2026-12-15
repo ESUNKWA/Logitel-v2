@@ -3603,3 +3603,151 @@
     applyMode();
     schedule();
 })();
+
+// Group booking, step 2 (reservation-groups/show, [data-attribute-modal] — client request
+// 2026-12-15): « Attribuer » on a room opens the attribution window with that room chosen;
+// « Accueillir un salarié » opens it on the first room ready. Reopened after a refused
+// attribution (data-reopen), or from an « Attribuer » link elsewhere (?attribuer=ID).
+(function () {
+    'use strict';
+
+    var modal = document.querySelector('[data-attribute-modal]');
+    if (!modal || !window.bootstrap) {
+        return;
+    }
+    var select = modal.querySelector('[data-attribute-room]');
+    var instance = window.bootstrap.Modal.getOrCreateInstance(modal);
+    var open = function (reservationId) {
+        if (reservationId && select.querySelector('option[value="' + String(parseInt(reservationId, 10)) + '"]')) {
+            select.value = String(parseInt(reservationId, 10));
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        instance.show();
+    };
+
+    document.querySelectorAll('[data-attribute-open]').forEach(function (button) {
+        button.addEventListener('click', function () { open(button.dataset.attributeOpen); });
+    });
+    modal.addEventListener('shown.bs.modal', function () {
+        var name = modal.querySelector('#attribute-last-name');
+        if (name) {
+            name.focus();
+        }
+    });
+    if (modal.hasAttribute('data-reopen')) {
+        open(modal.dataset.reopen);
+    }
+})();
+
+/* Group bookings: employees expected but not arrived yet — silent alert (no sound). One card per
+   group from /admin/alertes/arrivees-groupes, polled every 60 s while the tab is visible. « Masquer »
+   remembers, in this browser, which late rooms were seen: the card comes back only when another
+   room of the group becomes late. Everything is written with textContent. */
+(function () {
+    var box = document.getElementById('groupArrivalAlerts');
+    if (!box || !box.dataset.feedUrl || !window.fetch) {
+        return;
+    }
+    var KEY = 'ek.hiddenGroupArrivals';
+    var hidden = {};
+    try {
+        hidden = JSON.parse(window.localStorage.getItem(KEY) || '{}') || {};
+    } catch (e) {
+        hidden = {};
+    }
+    var save = function () {
+        try {
+            window.localStorage.setItem(KEY, JSON.stringify(hidden));
+        } catch (e) { /* private mode: hidden for this page only */ }
+    };
+    var node = function (tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) { n.className = cls; }
+        if (text !== undefined) { n.textContent = text; }
+        return n;
+    };
+    var isHidden = function (group) {
+        var seen = hidden[String(group.id)];
+        if (!Array.isArray(seen)) { return false; }
+        return (group.rooms || []).every(function (id) { return seen.indexOf(id) !== -1; });
+    };
+    var render = function (groups) {
+        var live = {};
+        groups.forEach(function (g) { live[String(g.id)] = true; });
+        // Forget groups no longer late, so the storage doesn't grow forever.
+        Object.keys(hidden).forEach(function (id) { if (!live[id]) { delete hidden[id]; } });
+        save();
+
+        box.textContent = '';
+        // The group page already says it (banner + badges): no card for the group shown.
+        var here = window.location.pathname.replace(/\/+$/, '');
+        var shown = function (g) {
+            try { return new URL(g.url, window.location.href).pathname.replace(/\/+$/, '') === here; } catch (e) { return false; }
+        };
+        var visible = groups.filter(function (g) { return !isHidden(g) && !shown(g); });
+        // Phones / installed app: several groups make one summary card, so the screen stays usable.
+        var phone = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+        if (phone && visible.length > 1) {
+            var total = visible.reduce(function (sum, g) { return sum + (Number(g.late) || 0); }, 0);
+            var summary = node('div', 'group-arrival-alert');
+            summary.setAttribute('role', 'status');
+            summary.appendChild(node('div', 'group-arrival-alert__title', 'Salariés non arrivés'));
+            summary.appendChild(node('p', 'group-arrival-alert__details',
+                total + (total > 1 ? ' salariés attendus non arrivés' : ' salarié attendu non arrivé')
+                + ' · ' + visible.length + ' groupes.'));
+            var row = node('div', 'd-flex gap-2 flex-wrap');
+            if (box.dataset.groupsUrl) {
+                var all = node('a', 'btn btn-sm btn-danger', 'Voir les groupes');
+                all.href = box.dataset.groupsUrl;
+                row.appendChild(all);
+            }
+            var hideAll = node('button', 'btn btn-sm btn-outline-danger', 'Masquer');
+            hideAll.type = 'button';
+            hideAll.addEventListener('click', function () {
+                visible.forEach(function (g) { hidden[String(g.id)] = (g.rooms || []).slice(); });
+                save();
+                summary.remove();
+            });
+            row.appendChild(hideAll);
+            summary.appendChild(row);
+            box.appendChild(summary);
+            return;
+        }
+        visible.forEach(function (g) {
+            var card = node('div', 'group-arrival-alert');
+            card.setAttribute('role', 'status');
+            card.appendChild(node('div', 'group-arrival-alert__title', (g.company || 'Groupe') + ' — ' + g.reference));
+            var n = Number(g.late) || 0;
+            card.appendChild(node('p', 'group-arrival-alert__details',
+                n + (n > 1 ? ' salariés attendus non arrivés' : ' salarié attendu non arrivé')
+                + ' (arrivée prévue le ' + g.since + ').'));
+            var actions = node('div', 'd-flex gap-2 flex-wrap');
+            var link = node('a', 'btn btn-sm btn-danger', 'Voir le groupe');
+            if (/^(https?:)?\//.test(String(g.url || ''))) { link.href = g.url; }
+            actions.appendChild(link);
+            var hide = node('button', 'btn btn-sm btn-outline-danger', 'Masquer');
+            hide.type = 'button';
+            hide.addEventListener('click', function () {
+                hidden[String(g.id)] = (g.rooms || []).slice();
+                save();
+                card.remove();
+            });
+            actions.appendChild(hide);
+            card.appendChild(actions);
+            box.appendChild(card);
+        });
+    };
+    var busy = false;
+    var poll = function () {
+        if (busy || document.hidden) { return; }
+        busy = true;
+        fetch(box.dataset.feedUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (data) { if (Array.isArray(data)) { render(data); } })
+            .catch(function () { /* offline: try again later */ })
+            .then(function () { busy = false; });
+    };
+    poll();
+    window.setInterval(poll, 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { poll(); } });
+})();

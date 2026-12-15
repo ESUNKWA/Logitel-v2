@@ -5,7 +5,9 @@
 @section('sweetalert', '1')
 
 @section('content')
-    @php($fcfa = fn ($amount) => number_format((float) $amount, 0, ',', ' ').' FCFA')
+    @php
+        $fcfa = fn ($amount) => number_format((float) $amount, 0, ',', ' ').' FCFA';
+    @endphp
     <div class="admin-page-header">
         <div>
             <h1><x-admin::kind-icon kind="reservation" />{{ $group->guest?->fullName() }}</h1>
@@ -46,6 +48,7 @@
         <div class="col-md-6">
             <div class="admin-card h-100">
                 <h2 class="h6 text-uppercase text-muted fw-bold">Demande</h2>
+                <div class="table-responsive">
                 <table class="table table-sm table-keep mb-0">
                     <thead>
                         <tr><th>Type</th><th>Arrivée</th><th>Durée</th><th class="text-end">Demandées</th><th class="text-end">Réservées</th></tr>
@@ -62,6 +65,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>
                 @if ($group->notes)
                     <div class="mt-2 small"><strong>Notes :</strong> {!! nl2br(e($group->notes)) !!}</div>
                 @endif
@@ -83,36 +87,75 @@
         </div>
     </div>
 
-    <div class="admin-card">
-        <h2 class="h6 text-uppercase text-muted fw-bold">Chambres du groupe ({{ $reservations->count() }})</h2>
+    @php
+        $assignable = $pending->filter(fn ($r) => $reasons[$r->id] === null)->values();
+        $canAttribute = auth()->user()->can('reservations.manage');
+        // Reopened after a refused attribution, or opened from an « Attribuer » link (?attribuer=ID).
+        $wanted = old('reservation_id', request()->query('attribuer'));
+        $wanted = is_scalar($wanted) && $assignable->contains('id', (int) $wanted) ? (int) $wanted : null;
+        $reopen = $canAttribute && $assignable->isNotEmpty() && (($errors->any() && old('reservation_id') !== null) || $wanted !== null);
+        // Step 3 (client request, 2026-12-16): expected employees not arrived yet, and periods over without anyone.
+        $late = $pending->filter(fn ($r) => $r->isLateGroupArrival());
+        $noShows = $pending->filter(fn ($r) => $r->isGroupNoShow());
+        $lateFor = function ($reservation) {
+            $minutes = max(0, (int) $reservation->check_in->diffInMinutes(now()));
+            $hours = intdiv($minutes, 60);
+            return $hours > 0 ? $hours.' h '.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT) : $minutes.' min';
+        };
+    @endphp
+
+    @if ($late->isNotEmpty())
+        <div class="alert alert-warning" data-group-late>
+            <i class="fas fa-user-clock"></i>
+            {{ $late->count() }} {{ $late->count() > 1 ? 'salariés attendus ne sont pas encore arrivés' : 'salarié attendu n\'est pas encore arrivé' }}
+            (arrivée prévue le {{ $late->sortBy('check_in')->first()->check_in->format('d/m/Y à H\hi') }}).
+        </div>
+    @endif
+    @if ($noShows->isNotEmpty())
+        <div class="alert alert-secondary" data-group-no-show>
+            <i class="far fa-user-times"></i>
+            {{ $noShows->count() }} chambre{{ $noShows->count() > 1 ? 's' : '' }} non venue{{ $noShows->count() > 1 ? 's' : '' }} : la période est passée sans arrivée. Annulez-{{ $noShows->count() > 1 ? 'les' : 'la' }} depuis la réservation si personne ne viendra.
+        </div>
+    @endif
+
+    {{-- Step 2 (client request, 2026-12-15): the employees arrive one by one; each gets one of the group's rooms. --}}
+    <div class="admin-card mb-3" id="attribuer">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h2 class="h6 text-uppercase text-muted fw-bold mb-0">À attribuer ({{ $pending->count() }})
+                <span class="fw-normal">— {{ $attributed->count() }} / {{ $attributed->count() + $pending->count() }} chambre{{ $attributed->count() + $pending->count() > 1 ? 's' : '' }} attribuée{{ $attributed->count() > 1 ? 's' : '' }}</span></h2>
+            @if ($canAttribute && $assignable->isNotEmpty())
+                <button type="button" class="btn btn-success" data-attribute-open><i class="fas fa-user-check"></i> Accueillir un salarié</button>
+            @endif
+        </div>
         <table class="table align-middle">
             <thead>
                 <tr>
-                    <th>Réservation</th>
                     <th>Chambre</th>
-                    <th>Arrivée</th>
+                    <th>Réservation</th>
+                    <th>Arrivée prévue</th>
                     <th>Départ</th>
-                    <th>Statut</th>
+                    <th>État</th>
                     <th>Montant</th>
-                    <th>Reste dû</th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
-                @forelse ($reservations as $reservation)
+                @forelse ($pending as $reservation)
                     <tr>
+                        <td><strong>N°{{ $reservation->room?->number }}</strong><div class="small text-muted">{{ $reservation->room?->roomType?->name }}</div></td>
                         <td><x-admin::file-badge :file="$reservation" /></td>
-                        <td>N°{{ $reservation->room?->number }} <div class="small text-muted">{{ $reservation->room?->roomType?->name }}</div></td>
                         <td data-order="{{ $reservation->check_in->timestamp }}">{{ $reservation->check_in->format('d/m/Y H\hi') }}</td>
                         <td data-order="{{ $reservation->check_out->timestamp }}">{{ $reservation->check_out->format('d/m/Y H\hi') }}</td>
                         <td>
-                            <span class="badge bg-{{ $reservation->status->reservationColor() }}">{{ $reservation->status->reservationLabel() }}</span>
-                            @if ($reservation->isPendingBooking())
-                                @if ($reservation->is_guaranteed)
-                                    <div><span class="badge bg-success">Soldée · chambre garantie</span></div>
-                                @else
-                                    <div><span class="badge bg-warning">Non soldée · non garantie</span></div>
-                                @endif
+                            @if ($reservation->isGroupNoShow())
+                                <span class="badge bg-secondary">Non venu</span>
+                            @elseif ($reservation->isLateGroupArrival())
+                                <span class="badge bg-danger">En retard depuis {{ $lateFor($reservation) }}</span>
+                            @endif
+                            @if ($reasons[$reservation->id] === null)
+                                <span class="badge bg-success">Prête</span>
+                            @else
+                                <span class="small text-muted">{{ $reasons[$reservation->id] }}</span>
                             @endif
                         </td>
                         <td>{{ $fcfa($reservation->total_amount) }}
@@ -120,23 +163,130 @@
                                 <div class="small text-success">remise − {{ number_format((float) $reservation->discount_amount, 0, ',', ' ') }}</div>
                             @endif
                         </td>
-                        <td>{{ $reservation->status === \App\Enums\ReservationStatus::Annulee ? '—' : $fcfa($reservation->invoice?->remainingAmount() ?? 0) }}</td>
                         <td class="text-end">
-                            @if ($reservation->hasStarted())
-                                @can('affectations.view')
-                                    <a href="{{ route('admin.affectations.show', $reservation) }}" class="btn btn-sm btn-outline-secondary">Voir l'affectation</a>
-                                @endcan
-                            @elseif ($reservation->isPendingBooking())
+                            <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                @if ($canAttribute && $reasons[$reservation->id] === null)
+                                    <button type="button" class="btn btn-sm btn-success" data-attribute-open="{{ $reservation->id }}"><i class="fas fa-user-check"></i> Attribuer</button>
+                                @endif
                                 @can('reservations.manage')
                                     <a href="{{ route('admin.reservations.edit', $reservation) }}" class="btn btn-sm btn-outline-primary">Ouvrir</a>
                                 @endcan
-                            @endif
+                            </div>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center text-muted py-4">Aucune chambre dans ce groupe.</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted py-4">Toutes les chambres du groupe sont attribuées.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
+
+    <div class="admin-card mb-3">
+        <h2 class="h6 text-uppercase text-muted fw-bold">Attribuées ({{ $attributed->count() }})</h2>
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Chambre</th>
+                    <th>Salarié</th>
+                    <th>Téléphone</th>
+                    <th>Installé le</th>
+                    <th>Départ prévu</th>
+                    <th>Statut</th>
+                    <th>Reste dû</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse ($attributed as $reservation)
+                    <tr>
+                        <td><strong>N°{{ $reservation->room?->number }}</strong><div class="small text-muted">{{ $reservation->room?->roomType?->name }}</div></td>
+                        <td>{{ $reservation->occupant?->fullName() ?? '—' }}<div><x-admin::file-badge :file="$reservation" /></div></td>
+                        <td class="text-nowrap" data-search="{{ \App\Support\PhoneFormat::searchText($reservation->occupant?->phone) }}">@if ($reservation->occupant?->phone)<a href="tel:{{ preg_replace('/[^0-9+]/', '', $reservation->occupant->phone) }}">{{ \App\Support\PhoneFormat::display($reservation->occupant->phone) }}</a>@else — @endif</td>
+                        <td data-order="{{ $reservation->checked_in_at?->timestamp }}">{{ $reservation->checked_in_at?->format('d/m/Y H\hi') ?? '—' }}<div class="small text-muted">par {{ $reservation->checkedInBy?->name ?? '—' }}</div></td>
+                        <td data-order="{{ $reservation->check_out->timestamp }}">{{ $reservation->check_out->format('d/m/Y H\hi') }}</td>
+                        <td><span class="badge bg-{{ $reservation->status->getColor() }}">{{ $reservation->status->affectationLabel() }}</span></td>
+                        <td>{{ $fcfa($reservation->invoice?->remainingAmount() ?? 0) }}</td>
+                        <td class="text-end">
+                            @can('affectations.view')
+                                <a href="{{ route('admin.affectations.show', $reservation) }}" class="btn btn-sm btn-outline-secondary">Voir l'affectation</a>
+                            @endcan
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="8" class="text-center text-muted py-4">Aucun salarié installé pour l'instant.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    @if ($cancelled->isNotEmpty())
+        <div class="admin-card">
+            <h2 class="h6 text-uppercase text-muted fw-bold">Annulées ({{ $cancelled->count() }})</h2>
+            <table class="table align-middle">
+                <thead>
+                    <tr><th>Chambre</th><th>Réservation</th><th>Arrivée prévue</th><th>Acompte encaissé</th></tr>
+                </thead>
+                <tbody>
+                    @foreach ($cancelled as $reservation)
+                        <tr>
+                            <td>N°{{ $reservation->room?->number }}</td>
+                            <td><x-admin::file-badge :file="$reservation" /></td>
+                            <td>{{ $reservation->check_in->format('d/m/Y H\hi') }}</td>
+                            <td>{{ $fcfa($reservation->invoice?->amountPaid() ?? 0) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
+    @if ($canAttribute && $assignable->isNotEmpty())
+        {{-- Attribution: the employee's name and phone, and one of the group's rooms ready now.
+             Nothing is cashed (the company settles its invoices). admin.js [data-attribute-modal]. --}}
+        <div class="modal fade" id="attributeModal" tabindex="-1" aria-labelledby="attributeModalTitle" aria-hidden="true" data-attribute-modal @if ($reopen) data-reopen="{{ $wanted ?? '' }}" @endif>
+            <div class="modal-dialog modal-fullscreen-sm-down">
+                <div class="modal-content">
+                    <form method="POST" action="{{ route('admin.reservation-groups.attribute', $group) }}" class="modal-form">
+                        @csrf
+                        <div class="modal-header">
+                            <h2 class="modal-title h5" id="attributeModalTitle"><i class="fas fa-user-check"></i> Accueillir un salarié</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small text-muted">{{ $group->guest?->fullName() }} — la chambre reste facturée à l'entreprise ; rien n'est encaissé ici.</p>
+                            <div class="mb-3">
+                                <label class="form-label" for="attribute-last-name">Nom *</label>
+                                <input type="text" class="form-control @error('last_name') is-invalid @enderror" id="attribute-last-name" name="last_name" value="{{ old('last_name') }}" maxlength="255" required autocomplete="off">
+                                @error('last_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="attribute-first-name">Prénom</label>
+                                <input type="text" class="form-control @error('first_name') is-invalid @enderror" id="attribute-first-name" name="first_name" value="{{ old('first_name') }}" maxlength="255" autocomplete="off">
+                                @error('first_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="attribute-phone">Téléphone *</label>
+                                <input type="tel" class="form-control @error('phone') is-invalid @enderror" id="attribute-phone" name="phone" value="{{ old('phone') }}" maxlength="30" required autocomplete="off">
+                                @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="mb-1">
+                                <label class="form-label" for="attribute-room">Chambre *</label>
+                                <select class="form-select @error('reservation_id') is-invalid @enderror" id="attribute-room" name="reservation_id" required data-attribute-room>
+                                    @foreach ($assignable as $reservation)
+                                        <option value="{{ $reservation->id }}" @selected($wanted === $reservation->id) data-hint="{{ $reservation->room?->roomType?->name }} · départ {{ $reservation->check_out->format('d/m H\hi') }}">N°{{ $reservation->room?->number }} — {{ $reservation->room?->roomType?->name }}</option>
+                                    @endforeach
+                                </select>
+                                @error('reservation_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">Seules les chambres du groupe prêtes maintenant sont proposées.</div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fermer</button>
+                            <button type="submit" class="btn btn-success">Attribuer et installer</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
 @endsection

@@ -95,6 +95,20 @@
         </div>
 
         <div class="admin-card">
+            <h5><i class="far fa-users me-2 text-primary"></i>Réservations de groupe : salariés non arrivés</h5>
+            <p class="text-muted small">
+                Une chambre d'une réservation de groupe qui n'a toujours pas été attribuée à un salarié ce délai après l'heure d'arrivée prévue
+                est signalée par une alerte silencieuse (réception et gérant). Aucune action automatique n'est faite.
+            </p>
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4 col-lg-3">
+                    <label class="form-label" for="group_arrival_grace_minutes">Tolérance (minutes)</label>
+                    <input type="number" min="0" max="1440" step="5" class="form-control" id="group_arrival_grace_minutes" name="group_arrival_grace_minutes" value="{{ old('group_arrival_grace_minutes', $settings['group_arrival_grace_minutes']) }}" required>
+                </div>
+            </div>
+        </div>
+
+        <div class="admin-card">
             <h5><i class="far fa-receipt me-2 text-primary"></i>Reçu client (imprimante thermique)</h5>
             <p class="text-muted small">Imprimé après une affectation ou une réservation, et réimprimable depuis la fiche.</p>
             <div class="row g-3">

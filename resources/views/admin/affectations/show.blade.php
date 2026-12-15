@@ -17,7 +17,7 @@
 
     <div class="admin-page-header">
         <div>
-            <h1><x-admin::kind-icon kind="affectation" />Chambre N°{{ $affectation->room?->number }} — {{ $affectation->guest?->fullName() }}</h1>
+            <h1><x-admin::kind-icon kind="affectation" />Chambre N°{{ $affectation->room?->number }} — {{ $affectation->occupant?->fullName() ?? $affectation->guest?->fullName() }}</h1>
             <div class="dash-subtitle">
                 <x-admin::file-badge :file="$affectation" />
                 <span class="badge bg-{{ $affectation->status->affectationColor() }} ms-1">{{ $affectation->status->affectationLabel() }}</span>
@@ -63,6 +63,16 @@
                     <dd class="col-7">N°{{ $affectation->room?->number }} — {{ $affectation->room?->roomType?->name }}</dd>
                     <dt class="col-5">Client</dt>
                     <dd class="col-7">{{ $affectation->guest?->fullName() }}@if ($affectation->guest?->phone) — {{ \App\Support\PhoneFormat::display($affectation->guest->phone) }}@endif</dd>
+                    @if ($affectation->occupant)
+                        {{-- Group booking: the company is the client, the employee occupies the room. --}}
+                        <dt class="col-5">Occupant</dt>
+                        <dd class="col-7">{{ $affectation->occupant->fullName() }}@if ($affectation->occupant->phone) — <a href="tel:{{ preg_replace('/[^0-9+]/', '', $affectation->occupant->phone) }}">{{ \App\Support\PhoneFormat::display($affectation->occupant->phone) }}</a>@endif
+                            @can('guests.manage')<a href="{{ route('admin.guests.edit', $affectation->occupant) }}" class="small ms-1">Corriger</a>@endcan</dd>
+                    @endif
+                    @if ($affectation->group)
+                        <dt class="col-5">Groupe</dt>
+                        <dd class="col-7">@can('reservations.view')<a href="{{ route('admin.reservation-groups.show', $affectation->group) }}">{{ $affectation->group->reference() }}</a>@else{{ $affectation->group->reference() }}@endcan</dd>
+                    @endif
                     <dt class="col-5">Formule</dt>
                     <dd class="col-7"><x-admin::mode-badge :mode="$affectation->pricing_mode" :until="$affectation->stay_until" /> : {{ $affectation->billingLabel() }}</dd>
                     @if ($affectation->negotiated_reason)

@@ -14,6 +14,7 @@ use App\Models\Reservation;
 use App\Models\Room;
 use App\Support\BusinessDay;
 use App\Support\FinanceStats;
+use App\Support\GroupArrivalAlerts;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -121,6 +122,9 @@ class DashboardController extends Controller
         }
 
         // Staff who cash but don't see the hotel's revenue get their own takings of the day.
+        // Group bookings: employees expected but not arrived yet (silent alert, step 3).
+        $data['lateGroupArrivals'] = $request->user()->can('alerts.group_arrivals') ? GroupArrivalAlerts::count() : 0;
+
         $data['myCash'] = $request->user()->can('payments.create') && $request->user()->cannot('dashboard.revenue')
             ? FrontDeskController::myCash($request->user()->id)
             : null;

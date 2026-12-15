@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\DutyController;
 use App\Http\Controllers\Admin\ExpenseCategoryController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\FrontDeskController;
+use App\Http\Controllers\Admin\GroupArrivalAlertController;
 use App\Http\Controllers\Admin\GroupReservationController;
 use App\Http\Controllers\Admin\GuestController;
 use App\Http\Controllers\Admin\HotelInfoController;
@@ -197,6 +198,7 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
         Route::get('/reservations/groupes/disponibilites', [GroupReservationController::class, 'availability'])->middleware(['can:reservations.manage', 'throttle:120,1'])->name('reservation-groups.availability');
         Route::post('/reservations/groupes', [GroupReservationController::class, 'store'])->middleware(['can:reservations.manage', 'throttle:30,1'])->name('reservation-groups.store');
         Route::get('/reservations/groupes/{reservationGroup}', [GroupReservationController::class, 'show'])->whereNumber('reservationGroup')->middleware('can:reservations.view')->name('reservation-groups.show');
+        Route::post('/reservations/groupes/{reservationGroup}/attribuer', [GroupReservationController::class, 'attribute'])->whereNumber('reservationGroup')->middleware('can:reservations.manage')->name('reservation-groups.attribute');
         Route::post('/reservations/groupes/{reservationGroup}/annuler', [GroupReservationController::class, 'cancel'])->whereNumber('reservationGroup')->middleware('can:reservations.cancel')->name('reservation-groups.cancel');
         Route::resource('reservations', ReservationController::class)->except(['show', 'destroy'])
             ->middlewareFor('index', 'can:reservations.view')
@@ -234,6 +236,7 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
 
         Route::get('/alertes/departs', [CheckoutAlertController::class, 'index'])->middleware('can:alerts.checkout')->name('alerts.checkouts');
         Route::post('/alertes/departs/{reservation}/couper', [CheckoutAlertController::class, 'snooze'])->middleware('can:alerts.checkout')->name('alerts.checkouts.snooze');
+        Route::get('/alertes/arrivees-groupes', [GroupArrivalAlertController::class, 'index'])->middleware('can:alerts.group_arrivals')->name('alerts.group-arrivals');
 
         Route::resource('users', UserController::class)->except(['show', 'destroy'])->middleware('can:users.manage');
         Route::resource('roles', RoleController::class)->except(['show'])->middleware('can:roles.manage');

@@ -23,6 +23,11 @@
                 <i class="fas fa-bell"></i> {{ $overdueCheckouts }} départ(s) dépassé(s)
             </a>
         @endif
+        @if (($lateGroupArrivals ?? 0) > 0)
+            <a href="{{ auth()->user()->can('reservations.view') ? route('admin.reservation-groups.index') : '#' }}" class="dash-alert-pill" data-late-groups>
+                <i class="fas fa-user-clock"></i> Salariés non arrivés : {{ $lateGroupArrivals }}
+            </a>
+        @endif
     </div>
 
     @if ($myCash)

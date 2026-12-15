@@ -26,6 +26,7 @@ class HotelSettings
         'stay_checkout_time' => 'hotel.stay_checkout_time',
         'cleaning_buffer_minutes' => 'hotel.cleaning_buffer_minutes',
         'request_expiry_minutes' => 'hotel.request_expiry_minutes',
+        'group_arrival_grace_minutes' => 'hotel.group_arrival_grace_minutes',
         'receipt_width' => 'hotel.receipt.width',
         'receipt_footer' => 'hotel.receipt.footer',
         'training_url' => 'hotel.training_url',
@@ -61,7 +62,7 @@ class HotelSettings
     public const LABELS = [
         'business_day_start' => 'Début de la journée commerciale', 'night_from' => 'Début de la nuitée', 'night_until' => 'Fin de la nuitée',
         'day_hours' => 'Durée de la journée (h)', 'stay_min_hours' => 'Durée du séjour (h)', 'stay_checkout_time' => 'Heure de fin du séjour à heure fixe',
-        'cleaning_buffer_minutes' => 'Délai de ménage (min)', 'request_expiry_minutes' => 'Délai de traitement des demandes (min)',
+        'cleaning_buffer_minutes' => 'Délai de ménage (min)', 'request_expiry_minutes' => 'Délai de traitement des demandes (min)', 'group_arrival_grace_minutes' => 'Tolérance avant l\'alerte des arrivées de groupe (min)',
         'receipt_width' => 'Largeur du rouleau', 'receipt_footer' => 'Message de bas de reçu', 'training_url' => 'Lien Formation',
         'hotel_name' => 'Nom de l\'hôtel', 'hotel_tagline' => 'Slogan', 'hotel_phone' => 'Téléphone', 'hotel_phone2' => 'Téléphone 2',
         'hotel_whatsapp' => 'WhatsApp', 'hotel_email' => 'E-mail', 'hotel_website' => 'Site web', 'hotel_address' => 'Adresse', 'hotel_city' => 'Ville',
@@ -139,7 +140,7 @@ class HotelSettings
     private static function put(array $values): void
     {
         foreach (array_intersect_key($values, self::KEYS) as $key => $value) {
-            config([self::KEYS[$key] => in_array($key, ['day_hours', 'stay_min_hours', 'cleaning_buffer_minutes', 'request_expiry_minutes', 'receipt_width'], true) ? (int) $value : (string) $value]);
+            config([self::KEYS[$key] => in_array($key, ['day_hours', 'stay_min_hours', 'cleaning_buffer_minutes', 'request_expiry_minutes', 'group_arrival_grace_minutes', 'receipt_width'], true) ? (int) $value : (string) $value]);
         }
     }
 }

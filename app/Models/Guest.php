@@ -81,7 +81,7 @@ class Guest extends Model
     {
         // A guest with stays keeps their history (stays, invoices, payments).
         static::deleting(function (Guest $guest) {
-            $count = $guest->reservations()->count();
+            $count = $guest->reservations()->count() + Reservation::query()->where('occupant_guest_id', $guest->id)->count();
             if ($count > 0) {
                 throw new DeletionBlocked("Ce client a {$count} séjour(s) ou réservation(s) : il ne peut pas être supprimé, pour conserver l'historique et les factures.");
             }

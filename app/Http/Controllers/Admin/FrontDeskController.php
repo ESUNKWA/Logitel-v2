@@ -20,6 +20,7 @@ use App\Models\Venue;
 use App\Models\VenueBooking;
 use App\Support\BusinessDay;
 use App\Support\FinanceStats;
+use App\Support\GroupArrivalAlerts;
 use App\Support\NavGroups;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,6 +48,8 @@ class FrontDeskController extends Controller
                     'overdue' => Reservation::query()->where('status', ReservationStatus::Enregistree)->where('check_out', '<=', now())->count(),
                 ] : null,
                 'arrivees' => $user->can('reservations.view') ? $this->arrivalsQuery()->count() : null,
+                // Group bookings: employees expected but not arrived yet (silent alert, step 3).
+                'groupes' => $user->can('alerts.group_arrivals') ? GroupArrivalAlerts::count() : null,
             ],
             'services' => self::otherServices($user),
             ...self::moneyBlocks($user),
@@ -193,7 +196,7 @@ class FrontDeskController extends Controller
     public function departures(): View
     {
         $stays = $this->departuresQuery()
-            ->with(['guest', 'room.roomType', 'invoice' => fn ($q) => $q->withSum('payments', 'amount')])
+            ->with(['guest', 'occupant', 'room.roomType', 'invoice' => fn ($q) => $q->withSum('payments', 'amount')])
             ->orderBy('check_out')
             ->get();
 

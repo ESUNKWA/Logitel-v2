@@ -291,6 +291,11 @@ class ReservationController extends Controller
     {
         abort_unless($this->canArrive($reservation), 404);
 
+        // A room of a group booking: its employee is named on the group page (« Attribuer »).
+        if ($url = $reservation->attributionUrl()) {
+            return redirect()->to($url)->withErrors(['reservation_id' => 'Cette chambre fait partie d\'une réservation de groupe : attribuez-la au salarié qui arrive (nom et téléphone) depuis la page du groupe.']);
+        }
+
         if ($error = $this->arrivalError($reservation)) {
             return back()->withErrors($error);
         }
@@ -311,6 +316,11 @@ class ReservationController extends Controller
     public function checkIn(CheckInRequest $request, Reservation $reservation): RedirectResponse
     {
         abort_unless($this->canArrive($reservation), 404);
+
+        // A room of a group booking: its employee is named on the group page (« Attribuer »).
+        if ($url = $reservation->attributionUrl()) {
+            return redirect()->to($url)->withErrors(['reservation_id' => 'Cette chambre fait partie d\'une réservation de groupe : attribuez-la au salarié qui arrive (nom et téléphone) depuis la page du groupe.']);
+        }
 
         // Taking money at check-in needs the payment permission too (the route only checks reservations.manage).
         abort_if($request->paymentLines() !== [] && $request->user()->cannot('payments.create'), 403);

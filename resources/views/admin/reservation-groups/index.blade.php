@@ -37,6 +37,9 @@
                         <td>{{ $group->first_arrival ? \Illuminate\Support\Carbon::parse($group->first_arrival)->format('d/m/Y H\hi') : '—' }}</td>
                         <td>
                             {{ $group->active_count }} / {{ $group->requestedRooms() }}
+                            @if ($group->late_count)
+                                <div><span class="badge bg-danger" data-late-badge>{{ $group->late_count }} en retard</span></div>
+                            @endif
                             @if ($group->arrived_count)
                                 <div class="small text-muted">{{ $group->arrived_count }} arrivée{{ $group->arrived_count > 1 ? 's' : '' }}</div>
                             @endif

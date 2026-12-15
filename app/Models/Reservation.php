@@ -180,6 +180,74 @@ class Reservation extends Model
         return $this->belongsTo(ReservationGroup::class, 'reservation_group_id');
     }
 
+    /**
+     * The employee staying in the room of a group booking (the company stays the client and
+     * payer). Set only by App\Support\GroupBooking::attribute() (not fillable).
+     */
+    public function occupant(): BelongsTo
+    {
+        return $this->belongsTo(Guest::class, 'occupant_guest_id');
+    }
+
+    /**
+     * « Orange CI — occupant : Awa Koné », or the client's name alone.
+     */
+    public function clientLabel(): string
+    {
+        $client = (string) $this->guest?->fullName();
+
+        return $this->occupant ? $client.' — occupant : '.$this->occupant->fullName() : $client;
+    }
+
+    /**
+     * A room of a group booking still waiting for its employee: its arrival goes through the
+     * group page (« Attribuer ») so the employee's name is always entered. Null otherwise.
+     */
+    public function attributionUrl(): ?string
+    {
+        return $this->reservation_group_id && ! $this->occupant_guest_id && $this->isPendingBooking()
+            ? route('admin.reservation-groups.show', ['reservationGroup' => $this->reservation_group_id, 'attribuer' => $this->id]).'#attribuer'
+            : null;
+    }
+
+    /**
+     * Group rooms whose employee hasn't arrived (step 3, client request 2026-12-16): still waiting
+     * for their attribution, planned arrival passed by more than the tolerance
+     * (hotel.group_arrival_grace_minutes, 60 by default), period not over. Computed, never stored;
+     * a silent alert only — nothing is done to the file.
+     */
+    public function scopeLateGroupArrivals(Builder $query): Builder
+    {
+        return $query
+            ->whereNotNull('reservation_group_id')
+            ->whereNull('occupant_guest_id')
+            ->whereIn('status', [ReservationStatus::EnAttente, ReservationStatus::Confirmee])
+            ->where('check_in', '<=', now()->subMinutes((int) config('hotel.group_arrival_grace_minutes', 60)))
+            ->where('check_out', '>', now());
+    }
+
+    /** PHP mirror of scopeLateGroupArrivals() for one file. */
+    public function isLateGroupArrival(): bool
+    {
+        return $this->reservation_group_id !== null && $this->occupant_guest_id === null && $this->isPendingBooking()
+            && $this->check_in->lessThanOrEqualTo(now()->subMinutes((int) config('hotel.group_arrival_grace_minutes', 60)))
+            && $this->check_out->greaterThan(now());
+    }
+
+    /** A group room whose period ended without anyone arriving (« Non venu »), until someone cancels it. */
+    public function isGroupNoShow(): bool
+    {
+        return $this->reservation_group_id !== null && $this->isPendingBooking() && $this->check_out->lessThanOrEqualTo(now());
+    }
+
+    /**
+     * The number to reach whoever is in the room: the occupant's, else the client's.
+     */
+    public function contactPhone(): ?string
+    {
+        return $this->occupant?->phone ?: $this->guest?->phone;
+    }
+
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);

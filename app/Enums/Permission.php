@@ -39,6 +39,7 @@ enum Permission: string
     case ExpensesValidate = 'expenses.validate';
     case DashboardRevenue = 'dashboard.revenue';
     case AlertsCheckout = 'alerts.checkout';
+    case AlertsGroupArrivals = 'alerts.group_arrivals';
     case DutyTake = 'duty.take';
     case DutyManage = 'duty.manage';
     case UsersManage = 'users.manage';
@@ -78,6 +79,7 @@ enum Permission: string
             self::ExpensesCreate => 'Demander une dépense (avec justificatif ; elle attend la validation du gérant) et voir ses propres dépenses',
             self::ExpensesValidate => 'Voir toutes les dépenses, les valider, les refuser ou les annuler, gérer leurs catégories (ses propres dépenses sont validées d\'office)',
             self::DashboardRevenue => "Voir le chiffre d'affaires sur le tableau de bord",
+            self::AlertsGroupArrivals => "Être averti des salariés d'une réservation de groupe pas encore arrivés (alerte silencieuse)",
             self::AlertsCheckout => "Recevoir l'alarme de fin de séjour (sonne en continu jusqu'à la sortie du client ou à la prolongation ; jamais pour le Gérant)",
             self::DutyTake => 'Prendre son service : réceptionniste du jour, à qui reviennent toutes les ventes de la journée (obligatoire avant de travailler ; jamais pour le Gérant)',
             self::DutyManage => 'Voir les prises de service et désigner ou corriger la réceptionniste d\'un jour',
@@ -104,7 +106,7 @@ enum Permission: string
             self::OrdersManage => 'Commandes (restaurant et bar)',
             self::ExpensesCreate, self::ExpensesValidate => 'Dépenses',
             self::DashboardRevenue => 'Tableau de bord',
-            self::AlertsCheckout => 'Alertes',
+            self::AlertsCheckout, self::AlertsGroupArrivals => 'Alertes',
             self::DutyTake, self::DutyManage => 'Prise de service',
             self::UsersManage, self::RolesManage, self::SettingsManage, self::ActivityView => 'Administration',
             self::SiteManage, self::SiteStats => 'Site web',

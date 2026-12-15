@@ -145,7 +145,10 @@
                                         @if ($reservation->isPendingBooking() && $reservation->check_in->lessThan($todayEnd)
                                             && $reservation->check_out->isFuture() && $reservation->room?->status === \App\Enums\RoomStatus::Disponible)
                                             {{-- Something left to pay: the « Arrivée du client » page offers to cash it with the check-in. --}}
-                                            @if ($reservation->invoice && (float) $reservation->invoice->remainingAmount() > 0 && auth()->user()->can('payments.create'))
+                                            @if ($attributionUrl = $reservation->attributionUrl())
+                                                {{-- A group room: the arriving employee is named on the group page. --}}
+                                                <a href="{{ $attributionUrl }}" class="btn btn-sm btn-success"><i class="fas fa-user-check"></i> Attribuer</a>
+                                            @elseif ($reservation->invoice && (float) $reservation->invoice->remainingAmount() > 0 && auth()->user()->can('payments.create'))
                                                 <a href="{{ route('admin.reservations.arrival', $reservation) }}" class="btn btn-sm btn-success"><i class="fas fa-sign-in-alt"></i> Affecter</a>
                                             @else
                                                 <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" data-confirm="La réservation deviendra une affectation et la chambre N°{{ $reservation->room->number }} passera en « occupée »." data-confirm-title="Le client est arrivé ?" data-confirm-button="Oui, affecter la chambre">

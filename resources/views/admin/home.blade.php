@@ -59,6 +59,15 @@
             </a>
         @endif
 
+        @if (($t['groupes'] ?? 0) > 0)
+            {{-- Group bookings: employees expected but not arrived yet (only while there are some). --}}
+            <a href="{{ auth()->user()->can('reservations.view') ? route('admin.reservation-groups.index') : '#' }}" class="home-tile home-tile--danger" data-late-groups>
+                <span class="home-tile__icon"><i class="fas fa-user-clock"></i></span>
+                <span class="home-tile__label">Salariés non arrivés</span>
+                <span class="home-tile__count">{{ $plural($t['groupes'], 'salarié attendu', 'salariés attendus') }} (réservations de groupe)</span>
+            </a>
+        @endif
+
 
     </div>
 

@@ -25,7 +25,9 @@
             @endcan
             @if (in_array($reservation->status->value, ['en_attente', 'confirmee']))
                 {{-- Something left to pay: the « Arrivée du client » page offers to cash it with the check-in. --}}
-                @if ($reservation->invoice && (float) $reservation->invoice->remainingAmount() > 0 && auth()->user()->can('payments.create'))
+                @if ($attributionUrl = $reservation->attributionUrl())
+                    <a href="{{ $attributionUrl }}" class="btn btn-success"><i class="fas fa-user-check"></i> Attribuer à un salarié</a>
+                @elseif ($reservation->invoice && (float) $reservation->invoice->remainingAmount() > 0 && auth()->user()->can('payments.create'))
                     <a href="{{ route('admin.reservations.arrival', $reservation) }}" class="btn btn-success"><i class="fas fa-sign-in-alt"></i> Arrivée du client</a>
                 @else
                     <form method="POST" action="{{ route('admin.reservations.check-in', $reservation) }}" data-confirm="La réservation deviendra une affectation et la chambre passera en « occupée »." data-confirm-title="Le client est arrivé ?" data-confirm-button="Oui, enregistrer l'arrivée">

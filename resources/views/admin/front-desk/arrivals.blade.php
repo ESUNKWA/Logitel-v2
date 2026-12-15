@@ -53,7 +53,10 @@
                     @endif
                     @can('reservations.manage')
                         {{-- Something left to pay: the « Arrivée du client » page offers to cash it with the check-in. --}}
-                        @if ($remaining > 0 && $booking->invoice && auth()->user()->can('payments.create'))
+                        @if ($attributionUrl = $booking->attributionUrl())
+                            {{-- A group room: the arriving employee is named on the group page. --}}
+                            <a href="{{ $attributionUrl }}" class="btn btn-success"><i class="fas fa-user-check"></i> Attribuer à un salarié</a>
+                        @elseif ($remaining > 0 && $booking->invoice && auth()->user()->can('payments.create'))
                             <a href="{{ route('admin.reservations.arrival', $booking) }}" class="btn btn-success"><i class="fas fa-sign-in-alt"></i> Arrivée du client</a>
                         @else
                             <form method="POST" action="{{ route('admin.reservations.check-in', $booking) }}" onsubmit="return confirm('Le client est arrivé ? La réservation devient une affectation (chambre N°{{ $booking->room?->number }}).');">
