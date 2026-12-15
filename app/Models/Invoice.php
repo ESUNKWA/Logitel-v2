@@ -36,6 +36,8 @@ class Invoice extends Model
         return [
             'issued_at' => 'date',
             'amount' => 'decimal:2',
+            'tax_lines' => 'array',
+            'tax_amount' => 'decimal:2',
             'status' => InvoiceStatus::class,
             'department' => Department::class,
         ];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\Department;
 use App\Enums\PricingMode;
 use App\Enums\ReservationStatus;
 use App\Enums\RoomStatus;
@@ -10,6 +11,7 @@ use App\Http\Requests\Admin\Concerns\ValidatesPaymentLines;
 use App\Models\Guest;
 use App\Models\Reservation;
 use App\Models\Room;
+use App\Models\Tax;
 use App\Rules\RoomIsAvailableForDates;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
@@ -136,7 +138,11 @@ class ReservationRequest extends FormRequest
 
                 $subtotal = bcmul($this->unitRate(), (string) $duration, 2);
                 $this->checkDiscount($validator, $subtotal);
-                $total = $this->totalAfterDiscount($subtotal);
+                // + taxes: a booking keeps its own while its formula doesn't change, else those in force.
+                $rules = $existing instanceof Reservation && $existing->pricing_mode === $mode
+                    ? $existing->tax_rules
+                    : Tax::rulesFor(Department::Hebergement, $mode);
+                $total = $this->withTaxes($this->totalAfterDiscount($subtotal), $rules, $mode, $duration);
 
                 if ($existing instanceof Reservation) {
                     $paid = $existing->invoice?->amountPaid() ?? '0';

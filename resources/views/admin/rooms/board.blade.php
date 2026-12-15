@@ -270,6 +270,7 @@
                           data-stay-hours="{{ config('hotel.stay_min_hours') }}"
                           data-day-hours="{{ config('hotel.day_hours') }}"
                           data-night-open="{{ $nightOpen ? '1' : '0' }}"
+                          data-tax-rules="{{ json_encode(\App\Models\Tax::previewRules()) }}"
                       >
                         <div class="col-lg-6">
                         <h6 class="text-uppercase text-muted small fw-bold mb-3">Client <span class="text-lowercase fw-normal">(facultatif)</span></h6>

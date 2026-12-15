@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin\Concerns;
 
+use App\Enums\PricingMode;
 use App\Models\Reservation;
+use App\Support\Taxes;
 use Illuminate\Validation\Validator;
 
 /**
@@ -72,6 +74,21 @@ trait ValidatesDiscount
         $discount = $this->discountAttributes();
 
         return bcsub($subtotal, Reservation::discountFor($subtotal, $discount['discount_type'], $discount['discount_value']), 2);
+    }
+
+    /**
+     * The amount after discount plus the file's taxes (client request, 2026-12-16) — the same as
+     * Reservation's saving event computes. `$rules` = the taxes the file has or will take;
+     * occupants come from the form (adults + children).
+     *
+     * @param  list<array<string, mixed>>|null  $rules
+     */
+    protected function withTaxes(string $net, ?array $rules, ?PricingMode $mode, int $duration, ?int $people = null): string
+    {
+        $units = $mode?->isNegotiated() ? 1 : max(1, $duration);
+        $people ??= max(1, (int) $this->input('adults') + (int) $this->input('children'));
+
+        return bcadd($net, Taxes::amount($rules, $net, $units, $people), 2);
     }
 
     /**

@@ -64,6 +64,14 @@
                     @endif
                     <dt class="col-5">Émise le</dt>
                     <dd class="col-7">{{ $invoice->issued_at->format('d/m/Y') }}</dd>
+                    @if (! empty($invoice->tax_lines))
+                        <dt class="col-5">Montant hors taxes</dt>
+                        <dd class="col-7">{{ number_format((float) $invoice->amount - (float) $invoice->tax_amount, 0, ',', ' ') }} FCFA</dd>
+                        @foreach ($invoice->tax_lines as $taxLine)
+                            <dt class="col-5 fw-normal">{{ \App\Support\Taxes::lineLabel($taxLine) }}</dt>
+                            <dd class="col-7">+ {{ number_format((float) ($taxLine['amount'] ?? 0), 0, ',', ' ') }} FCFA</dd>
+                        @endforeach
+                    @endif
                     <dt class="col-5">Montant total</dt>
                     <dd class="col-7"><strong>{{ number_format((float) $invoice->amount, 0, ',', ' ') }} FCFA</strong></dd>
                     <dt class="col-5">Payé</dt>

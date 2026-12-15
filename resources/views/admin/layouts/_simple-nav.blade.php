@@ -9,7 +9,7 @@
     // Online booking requests come from the website: none without it (config/modules.php).
     $hasWebsite = \App\Support\Modules::website();
     $pendingBookings = $hasWebsite && auth()->user()->can('reservations.view') ? \App\Models\BookingRequest::query()->pending()->count() : 0;
-    $canConfigure = auth()->user()->canAny(['rooms.manage', 'settings.manage', 'catalog.manage']);
+    $canConfigure = auth()->user()->canAny(['rooms.manage', 'settings.manage', 'catalog.manage', 'taxes.manage']);
     $canManageStaff = auth()->user()->canAny(\App\Support\NavGroups::STAFF_PERMISSIONS);
     // The manager's « Plus » menu is long: on phones it drops the desk screens (client request,
     // 2026-10-17) — they stay on wider screens and by their address; the Réception keeps them.
@@ -159,6 +159,9 @@
                         <li><a class="dropdown-item" href="{{ route('admin.room-types.index') }}"><i class="far fa-layer-group"></i> Types de chambre</a></li>
                         <li><a class="dropdown-item" href="{{ route('admin.special-rates.index') }}"><i class="far fa-tags"></i> Tarifs spéciaux</a></li>
                         <li><a class="dropdown-item" href="{{ route('admin.perks.index') }}"><i class="far fa-gift"></i> Avantages inclus</a></li>
+                    @endcan
+                    @can('taxes.manage')
+                        <li><a class="dropdown-item" href="{{ route('admin.taxes.index') }}"><i class="far fa-percent"></i> Taxes et frais</a></li>
                     @endcan
                     @can('settings.manage')
                         <li><a class="dropdown-item" href="{{ route('admin.settings.edit') }}"><i class="far fa-sliders-h"></i> Paramètres</a></li>

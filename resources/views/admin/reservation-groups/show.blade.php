@@ -23,6 +23,10 @@
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <a href="{{ route('admin.reservation-groups.index') }}" class="btn btn-outline-secondary">Tous les groupes</a>
+            @if ($attributed->isNotEmpty())
+                {{-- Printing is for computers (no print buttons on phones, client request 2026-10-17). --}}
+                <a href="{{ route('admin.reservation-groups.presence', $group) }}" target="_blank" rel="noopener" class="btn btn-outline-primary phone-hidden"><i class="fas fa-print"></i> Liste de présence</a>
+            @endif
             @if ($pendingCount > 0)
                 @can('reservations.cancel')
                     <form method="POST" action="{{ route('admin.reservation-groups.cancel', $group) }}"

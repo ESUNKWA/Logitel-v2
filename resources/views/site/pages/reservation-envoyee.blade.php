@@ -33,7 +33,7 @@
                 <dt>Arrivée</dt><dd>{{ $booking->check_in->translatedFormat('l j F Y \à H\hi') }}</dd>
                 <dt>Départ prévu</dt><dd>{{ $booking->check_out->translatedFormat('l j F Y \à H\hi') }}</dd>
                 <dt>Personnes</dt><dd>{{ $booking->adults }} adulte{{ $booking->adults > 1 ? 's' : '' }}@if ($booking->children), {{ $booking->children }} enfant{{ $booking->children > 1 ? 's' : '' }}@endif</dd>
-                <dt>Montant estimé</dt><dd>{{ number_format((float) $booking->total_amount, 0, ',', ' ') }} FCFA</dd>
+                <dt>{{ \App\Models\Tax::anyActiveFor(\App\Enums\Department::Hebergement) ? 'Montant estimé (hors taxes)' : 'Montant estimé' }}</dt><dd>{{ number_format((float) $booking->total_amount, 0, ',', ' ') }} FCFA</dd>
             </dl>
 
             @if ($hotelInfo->phones())

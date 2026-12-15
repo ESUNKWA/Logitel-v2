@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Enums\Department;
 use App\Enums\PricingMode;
 use App\Http\Requests\Admin\Concerns\ValidatesDiscount;
 use App\Http\Requests\Admin\Concerns\ValidatesPaymentLines;
 use App\Models\Room;
 use App\Models\SpecialRate;
+use App\Models\Tax;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rules\Enum;
@@ -113,7 +115,8 @@ class RoomAssignmentRequest extends FormRequest
                 if ($mode->isNegotiated() || is_numeric($this->input('duration'))) {
                     $subtotal = $this->subtotal();
                     $this->checkDiscount($validator, $subtotal);
-                    $total = $this->totalAfterDiscount($subtotal);
+                    // + the taxes a new affectation takes (those in force, for this formula).
+                    $total = $this->withTaxes($this->totalAfterDiscount($subtotal), Tax::rulesFor(Department::Hebergement, $mode), $mode, (int) $this->input('duration'));
                     $this->checkNotAboveDue($validator, $total);
                     $this->checkCashReceivedEntered($validator);
 

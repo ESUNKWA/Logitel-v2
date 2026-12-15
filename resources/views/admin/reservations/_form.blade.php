@@ -22,6 +22,12 @@
     data-night-until="{{ config('hotel.night.until') }}"
     data-day-hours="{{ config('hotel.day_hours') }}"
     data-stay-hours="{{ config('hotel.stay_min_hours') }}"
+    {{-- Taxes for the preview: those in force, or — editing a booking that keeps its formula — its own. --}}
+    data-tax-rules="{{ json_encode(\App\Models\Tax::previewRules()) }}"
+    @if ($reservation->exists && $reservation->pricing_mode)
+        data-tax-kept="{{ json_encode($reservation->tax_rules ?? []) }}"
+        data-tax-kept-mode="{{ $reservation->pricing_mode->value }}"
+    @endif
 >
     {{-- Client: no search of existing clients any more (client request, 2026-11-10) — a new client
          is entered here (only the phone is required), natural person or company. A booking that

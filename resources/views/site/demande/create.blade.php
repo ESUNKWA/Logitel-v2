@@ -63,6 +63,9 @@
             @error('duration')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
 
             <div class="dm-total" data-total aria-live="polite">Choisissez une formule.</div>
+            @if (\App\Models\Tax::anyActiveFor(\App\Enums\Department::Hebergement))
+                <p class="small text-muted mt-1 mb-0">Montant hors taxes : les taxes s'ajoutent à la validation par la réception.</p>
+            @endif
         </section>
 
         <section class="dm-card">

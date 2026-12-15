@@ -124,7 +124,12 @@
                         <dt class="col-5">Facture</dt>
                         <dd class="col-7">{{ $invoice->number }} <span class="badge bg-{{ $invoice->status->getColor() }} ms-1">{{ $invoice->status->getLabel() }}</span></dd>
                         <dt class="col-5">Montant</dt>
-                        <dd class="col-7"><strong>{{ $fcfa($invoice->amount) }} FCFA</strong></dd>
+                        <dd class="col-7"><strong>{{ $fcfa($invoice->amount) }} FCFA</strong>
+                            @if ((float) $invoice->tax_amount > 0)
+                                <div class="small text-muted">dont taxes {{ $fcfa($invoice->tax_amount) }} FCFA :
+                                    {{ collect($invoice->tax_lines)->map(fn ($l) => \App\Support\Taxes::lineLabel($l).' '.$fcfa($l['amount'] ?? 0))->implode(' · ') }}</div>
+                            @endif
+                        </dd>
                         <dt class="col-5">Encaissé</dt>
                         <dd class="col-7">{{ $fcfa($invoice->amountPaid()) }} FCFA</dd>
                         <dt class="col-5">Reste à payer</dt>

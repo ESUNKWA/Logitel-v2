@@ -66,7 +66,7 @@ class AffectationRequest extends FormRequest
                     : null;
                 $subtotal = $special ? bcadd((string) $special->price, '0', 2) : bcmul((string) $stay->unit_rate, (string) $duration, 2);
                 $this->checkDiscount($validator, $subtotal);
-                $total = $this->totalAfterDiscount($subtotal);
+                $total = $this->withTaxes($this->totalAfterDiscount($subtotal), $stay->tax_rules, $stay->pricing_mode, $duration);
                 $paid = $stay->invoice?->amountPaid() ?? '0';
                 if (bccomp($total, $paid, 2) < 0) {
                     $validator->errors()->add('duration', 'Le nouveau montant ('.number_format((float) $total, 0, ',', ' ').' FCFA) serait inférieur à ce qui a déjà été encaissé ('

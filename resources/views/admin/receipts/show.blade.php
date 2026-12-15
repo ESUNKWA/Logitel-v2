@@ -74,6 +74,13 @@
                     <div class="row sub"><span>{{ $reservation->discount_reason }}</span><span></span></div>
                 @endif
             @endif
+            {{-- Taxes added on top (client request, 2026-12-16): the invoice's own lines, never recomputed. --}}
+            @if (! empty($invoice->tax_lines))
+                <div class="row"><span>Montant hors taxes</span><span>{{ $fcfa((float) $invoice->amount - (float) $invoice->tax_amount) }}</span></div>
+                @foreach ($invoice->tax_lines as $taxLine)
+                    <div class="row"><span>{{ \App\Support\Taxes::lineLabel($taxLine) }}</span><span>{{ $fcfa($taxLine['amount'] ?? 0) }}</span></div>
+                @endforeach
+            @endif
             <div class="row total"><span>TOTAL</span><span>{{ $fcfa($invoice->amount) }} FCFA</span></div>
 
             {{-- Payment part: amount received from the guest, change given back (client request,

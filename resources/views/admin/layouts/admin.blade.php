@@ -182,7 +182,7 @@
                             </div>
                         </div>
                     @endcanany
-                    @canany(['rooms.manage', 'settings.manage', 'catalog.manage'])
+                    @canany(['rooms.manage', 'settings.manage', 'catalog.manage', 'taxes.manage'])
                         <div class="admin-sidebar__group" data-nav-group>
                             <button type="button" class="admin-sidebar__section admin-sidebar__group-toggle" data-nav-group-toggle aria-expanded="{{ $configOpen ? 'true' : 'false' }}" aria-controls="sidebar-group-config">
                                 Configuration <i class="far fa-chevron-down nav-group__chevron" aria-hidden="true"></i>
@@ -210,6 +210,11 @@
                                     </a>
                                     <a href="{{ route('admin.perks.index') }}" class="{{ request()->routeIs('admin.perks.*') ? 'active' : '' }}">
                                         <i class="far fa-gift"></i> Avantages inclus
+                                    </a>
+                                @endcan
+                                @can('taxes.manage')
+                                    <a href="{{ route('admin.taxes.index') }}" class="{{ request()->routeIs('admin.taxes.*') ? 'active' : '' }}">
+                                        <i class="far fa-percent"></i> Taxes et frais
                                     </a>
                                 @endcan
                                 @can('settings.manage')

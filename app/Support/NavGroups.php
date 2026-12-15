@@ -24,6 +24,7 @@ final class NavGroups
         'admin.room-types.*',
         'admin.special-rates.*',
         'admin.perks.*',
+        'admin.taxes.*',
         'admin.settings.*',
         'admin.catalog.*',
         'admin.venues.*',

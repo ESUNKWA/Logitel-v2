@@ -58,7 +58,7 @@
             <dt>Téléphone</dt><dd>{{ $stayRequest->phone ?: '—' }}</dd>
             <dt>Chambre</dt><dd>N°{{ $stayRequest->room?->number }} — {{ $stayRequest->room?->displayName() }}</dd>
             <dt>Formule</dt><dd>{{ $stayRequest->pricing_mode->getLabel($stayRequest->stay_until) }} : {{ $stayRequest->billingLabel() }}</dd>
-            <dt>Total</dt><dd><strong>{{ number_format((float) $stayRequest->total_amount, 0, ',', ' ') }} FCFA</strong></dd>
+            <dt>{{ \App\Models\Tax::anyActiveFor(\App\Enums\Department::Hebergement) ? 'Total (hors taxes)' : 'Total' }}</dt><dd><strong>{{ number_format((float) $stayRequest->total_amount, 0, ',', ' ') }} FCFA</strong></dd>
         </dl>
         <p class="small text-muted mb-0">Le montant final est confirmé par la réception au moment de la validation.</p>
     </section>

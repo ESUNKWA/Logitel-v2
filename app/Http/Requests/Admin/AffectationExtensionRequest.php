@@ -6,6 +6,7 @@ use App\Http\Requests\Admin\Concerns\ValidatesPaymentLines;
 use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\SpecialRate;
+use App\Support\Taxes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Validator;
@@ -145,7 +146,9 @@ class AffectationExtensionRequest extends FormRequest
         }
 
         $subtotal = $this->newNegotiatedPrice();
-        $total = bcsub($subtotal, Reservation::discountFor($subtotal, $stay->discount_type, (string) ($stay->discount_value ?? '0')), 2);
+        $net = bcsub($subtotal, Reservation::discountFor($subtotal, $stay->discount_type, (string) ($stay->discount_value ?? '0')), 2);
+        // + the stay's own taxes (its snapshot), as the model will compute them.
+        $total = bcadd($net, Taxes::amount($stay->tax_rules, $net, 1, $stay->taxPeople()), 2);
         $paid = $stay->invoice?->amountPaid() ?? '0';
         if ((array) $this->input('payments', []) !== []) {
             $this->checkNotAboveDue($validator, bcsub($total, $paid, 2));
@@ -165,7 +168,10 @@ class AffectationExtensionRequest extends FormRequest
             : null;
         $subtotal = $special ? bcadd((string) $special->price, '0', 2) : bcmul((string) $stay->unit_rate, (string) $duration, 2);
 
-        return bcsub($subtotal, Reservation::discountFor($subtotal, $stay->discount_type, (string) ($stay->discount_value ?? '0')), 2);
+        $net = bcsub($subtotal, Reservation::discountFor($subtotal, $stay->discount_type, (string) ($stay->discount_value ?? '0')), 2);
+
+        // + the stay's own taxes (its snapshot), as the model will compute them.
+        return bcadd($net, Taxes::amount($stay->tax_rules, $net, $duration, $stay->taxPeople()), 2);
     }
 
     /**

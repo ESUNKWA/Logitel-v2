@@ -49,6 +49,7 @@ use App\Http\Controllers\Admin\Site\ServiceController;
 use App\Http\Controllers\Admin\Site\SiteStatsController;
 use App\Http\Controllers\Admin\SpecialRateController;
 use App\Http\Controllers\Admin\StayRequestController;
+use App\Http\Controllers\Admin\TaxController;
 use App\Http\Controllers\Admin\TrashController;
 use App\Http\Controllers\Admin\UiModeController;
 use App\Http\Controllers\Admin\UserController;
@@ -162,6 +163,9 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
         // Forfaits for affectations (« 2 heures = 5 000 FCFA »), applied automatically.
         Route::resource('tarifs-speciaux', SpecialRateController::class)->except(['show'])
             ->parameters(['tarifs-speciaux' => 'specialRate'])->names('special-rates')->middleware('can:rooms.manage');
+        // Taxes and fees added on top of the prices (client request, 2026-12-16).
+        Route::resource('taxes', TaxController::class)->except(['show'])
+            ->parameters(['taxes' => 'tax'])->names('taxes')->middleware('can:taxes.manage');
         // Included perks (« Accès piscine gratuit » for the suites in séjour): receipt, desk, website.
         Route::resource('avantages', PerkController::class)->except(['show'])
             ->parameters(['avantages' => 'perk'])->names('perks')->middleware('can:rooms.manage');
@@ -198,6 +202,7 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
         Route::get('/reservations/groupes/disponibilites', [GroupReservationController::class, 'availability'])->middleware(['can:reservations.manage', 'throttle:120,1'])->name('reservation-groups.availability');
         Route::post('/reservations/groupes', [GroupReservationController::class, 'store'])->middleware(['can:reservations.manage', 'throttle:30,1'])->name('reservation-groups.store');
         Route::get('/reservations/groupes/{reservationGroup}', [GroupReservationController::class, 'show'])->whereNumber('reservationGroup')->middleware('can:reservations.view')->name('reservation-groups.show');
+        Route::get('/reservations/groupes/{reservationGroup}/presences', [GroupReservationController::class, 'presence'])->whereNumber('reservationGroup')->middleware('can:reservations.view')->name('reservation-groups.presence');
         Route::post('/reservations/groupes/{reservationGroup}/attribuer', [GroupReservationController::class, 'attribute'])->whereNumber('reservationGroup')->middleware('can:reservations.manage')->name('reservation-groups.attribute');
         Route::post('/reservations/groupes/{reservationGroup}/annuler', [GroupReservationController::class, 'cancel'])->whereNumber('reservationGroup')->middleware('can:reservations.cancel')->name('reservation-groups.cancel');
         Route::resource('reservations', ReservationController::class)->except(['show', 'destroy'])

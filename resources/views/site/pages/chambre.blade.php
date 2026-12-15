@@ -109,7 +109,7 @@
                                     </tbody>
                                 </table>
                             </div>
-                            <p class="small">Paiement à la réception : espèces, Orange Money ou Wave.</p>
+                            <p class="small">@if (\App\Models\Tax::anyActiveFor(\App\Enums\Department::Hebergement))Prix hors taxes (les taxes s'ajoutent sur la facture). @endif Paiement à la réception : espèces, Orange Money ou Wave.</p>
                         </div>
                     @endif
 

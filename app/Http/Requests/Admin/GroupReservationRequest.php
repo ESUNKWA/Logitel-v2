@@ -121,7 +121,7 @@ class GroupReservationRequest extends FormRequest
                 }
 
                 // Deposit: optional, never above what would be booked (re-checked when booking).
-                $this->checkNotAboveDue($validator, GroupBooking::total($plan, $this->discountPercent()));
+                $this->checkNotAboveDue($validator, GroupBooking::total($plan, $this->discountPercent(), $this->pricingMode(), (int) $this->input('expected_people')));
                 $this->checkCashReceivedEntered($validator);
             },
         ];

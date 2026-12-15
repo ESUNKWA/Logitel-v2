@@ -17,6 +17,7 @@ use App\Models\SpecialRate;
 use App\Models\TrashedFile;
 use App\Support\BusinessDay;
 use App\Support\FileTrash;
+use App\Support\Taxes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -220,7 +221,8 @@ class AffectationController extends Controller
             $subtotal = isset($forfaits[$duration]) && bccomp((string) $forfaits[$duration], $normal, 2) < 0
                 ? bcadd((string) $forfaits[$duration], '0', 2)
                 : $normal;
-            $total = (float) bcsub($subtotal, Reservation::discountFor($subtotal, $stay->discount_type, (string) ($stay->discount_value ?? '0')), 2);
+            $net = bcsub($subtotal, Reservation::discountFor($subtotal, $stay->discount_type, (string) ($stay->discount_value ?? '0')), 2);
+            $total = (float) bcadd($net, Taxes::amount($stay->tax_rules, $net, $duration, $stay->taxPeople()), 2);
 
             $quotes[$extra] = ['end' => $end->format('d/m/Y à H\hi'), 'total' => $total, 'supplement' => $total - $current];
         }

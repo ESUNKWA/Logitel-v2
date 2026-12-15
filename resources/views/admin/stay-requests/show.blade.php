@@ -121,6 +121,7 @@
                         data-stay-hours="{{ config('hotel.stay_min_hours') }}"
                         data-day-hours="{{ config('hotel.day_hours') }}"
                         data-night-open="{{ $nightOpen ? '1' : '0' }}"
+                          data-tax-rules="{{ json_encode(\App\Models\Tax::previewRules()) }}"
                     >
                         <div class="col-12">
                             <label class="form-label d-block">Mode</label>

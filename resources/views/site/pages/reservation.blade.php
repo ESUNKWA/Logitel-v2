@@ -120,7 +120,7 @@
                                 <dt>Départ prévu</dt><dd data-sum-end>—</dd>
                             </dl>
                             <div class="site-booking__total">
-                                <span>Montant estimé</span>
+                                <span>Montant estimé @if (\App\Models\Tax::anyActiveFor(\App\Enums\Department::Hebergement))<small>(hors taxes)</small>@endif</span>
                                 <strong data-sum-total>—</strong>
                             </div>
                             <p class="site-booking__note">Ce n'est pas encore une réservation : la réception vérifie la disponibilité et <strong>vous rappelle pour confirmer</strong>. Aucun paiement sur ce site.</p>

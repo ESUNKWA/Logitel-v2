@@ -152,17 +152,57 @@
     // "Total : 15 000 FCFA", or "Sous-total 15 000 FCFA − remise 1 500 FCFA = Total : 13 500 FCFA".
     // Writes « lead + Total : X » into el, the amount to pay in its own span (.assign-pay__amount,
     // coloured like the chosen mode by admin.css — client request, 2026-10-25). textContent only.
-    var renderTotal = function (el, lead, subtotal, discount, tooHigh) {
-        el.textContent = lead + (!tooHigh && discount > 0
-            ? 'Sous-total ' + formatAmount(subtotal) + ' − remise ' + formatAmount(discount) + ' = '
-            : '') + 'Total : ';
+    // « … + taxes 1 600 FCFA = Total : … » when the file takes taxes (client request, 2026-12-16).
+    var renderTotal = function (el, lead, subtotal, discount, tooHigh, tax) {
+        tax = tax || 0;
+        var net = tooHigh ? subtotal : subtotal - discount;
+        var parts = !tooHigh && discount > 0
+            ? 'Sous-total ' + formatAmount(subtotal) + ' − remise ' + formatAmount(discount)
+            : '';
+        if (tax > 0) {
+            parts += (parts ? '' : 'Prix ' + formatAmount(net)) + ' + taxes ' + formatAmount(tax);
+        }
+        el.textContent = lead + (parts ? parts + ' = ' : '') + 'Total : ';
         var amount = document.createElement('span');
         amount.className = 'assign-pay__amount';
-        amount.textContent = formatAmount(tooHigh ? subtotal : subtotal - discount);
+        amount.textContent = formatAmount(net + tax);
         el.appendChild(amount);
         if (tooHigh) {
             el.appendChild(document.createTextNode(' — ⚠ la remise dépasse le montant du séjour'));
         }
+    };
+
+    // --- Taxes ([data-tax-rules], Configuration → Taxes et frais): same rule as App\Support\Taxes —
+    // a percentage of the amount after discount (rounded to the franc), a fixed amount per invoice,
+    // per unit or per person and per unit. Display only: the server recomputes.
+    var parseRules = function (json) {
+        try {
+            var rules = JSON.parse(json || '[]');
+            return Array.isArray(rules) ? rules : [];
+        } catch (e) {
+            return [];
+        }
+    };
+    var taxAmount = function (rules, mode, net, units, people) {
+        units = Math.max(1, units || 1);
+        people = Math.max(1, people || 1);
+        net = Math.max(0, net);
+        return rules.reduce(function (sum, rule) {
+            if (!rule || (Array.isArray(rule.modes) && rule.modes.indexOf(mode) === -1)) {
+                return sum;
+            }
+            var value = parseFloat(rule.value) || 0;
+            if (rule.calculation === 'pourcentage') {
+                return sum + Math.round(net * value / 100);
+            }
+            var quantity = rule.base === 'unite' ? units : (rule.base === 'personne_unite' ? units * people : 1);
+            return sum + value * quantity;
+        }, 0);
+    };
+    var occupantsIn = function (scope) {
+        var adults = scope ? scope.querySelector('[name="adults"]') : null;
+        var children = scope ? scope.querySelector('[name="children"]') : null;
+        return (parseInt(adults && adults.value, 10) || 0) + (parseInt(children && children.value, 10) || 0);
     };
 
     var bindDiscount = function (scope, refresh) {
@@ -232,11 +272,12 @@
             var negotiatedDiscount = negotiatedTooHigh ? 0 : discountAmount(stayScope, agreed);
             renderForfaitHint(checked.value, 1);
             renderPerksHint(stayForm.querySelector('[data-perks-hint]'), null, null);
+            var negotiatedTax = taxAmount(parseRules(stayForm.dataset.taxRules), 'negocie', agreed - negotiatedDiscount, 1, occupantsIn(stayForm));
             renderTotal(preview, (out && !isNaN(out.getTime()) ? 'Sortie convenue : ' + formatDateTime(out) : 'Saisissez la sortie convenue') + ' — Tarif négocié — ',
-                agreed, negotiatedDiscount, negotiatedTooHigh);
+                agreed, negotiatedDiscount, negotiatedTooHigh, negotiatedTax);
             var negotiatedPayments = stayScope.querySelector('[data-payment-lines]');
             if (negotiatedPayments && negotiatedPayments.paymentLines) {
-                negotiatedPayments.paymentLines.setDue(agreed - negotiatedDiscount);
+                negotiatedPayments.paymentLines.setDue(agreed - negotiatedDiscount + negotiatedTax);
             }
             return;
         }
@@ -255,15 +296,16 @@
         var tooHigh = discountTooHigh(stayScope, subtotal);
         var discount = tooHigh ? 0 : discountAmount(stayScope, subtotal);
 
+        var tax = taxAmount(parseRules(stayForm.dataset.taxRules), checked.value, subtotal - discount, duration, occupantsIn(stayForm));
         renderTotal(preview, 'Départ prévu : ' + formatDateTime(departure) + ' — '
             + (subtotal < normal ? 'Forfait : ' + formatAmount(subtotal) + ' au lieu de ' + formatAmount(normal) + ' — ' : ''),
-            subtotal, discount, tooHigh);
+            subtotal, discount, tooHigh, tax);
         renderForfaitHint(checked.value, duration);
         renderPerksHint(stayForm.querySelector('[data-perks-hint]'), currentCard, checked.value);
 
         var paymentBox = stayScope.querySelector('[data-payment-lines]');
         if (paymentBox && paymentBox.paymentLines) {
-            paymentBox.paymentLines.setDue(subtotal - discount);
+            paymentBox.paymentLines.setDue(subtotal - discount + tax);
         }
     };
 
@@ -386,6 +428,10 @@
             input.addEventListener('change', refreshStayPreview);
         });
         bindDiscount(stayScope, refreshStayPreview);
+        // « par personne » taxes follow the occupants.
+        stayForm.querySelectorAll('[name="adults"], [name="children"]').forEach(function (input) {
+            input.addEventListener('input', refreshStayPreview);
+        });
     }
 
     // restore = true when reopening after a failed submission: the fields already hold the user's
@@ -1649,13 +1695,18 @@
             var subtotal = rate * duration;
             var tooHigh = discountTooHigh(bookingForm, subtotal);
             var discount = tooHigh ? 0 : discountAmount(bookingForm, subtotal);
-            var total = subtotal - discount;
+            // Taxes: a booking being edited keeps its own while its formula doesn't change.
+            var taxRules = bookingForm.dataset.taxKeptMode === mode
+                ? parseRules(bookingForm.dataset.taxKept)
+                : parseRules(bookingForm.dataset.taxRules);
+            var tax = taxAmount(taxRules, mode, subtotal - discount, duration, occupantsIn(bookingForm));
+            var total = subtotal - discount + tax;
 
             if (bookingCheckIn.value) {
                 var start = new Date(bookingCheckIn.value);
                 renderTotal(bookingPreview, 'Arrivée : ' + formatDateTime(start)
                     + ' — Départ prévu : ' + formatDateTime(departureFor(mode, start, duration, bookingConfig))
-                    + ' — ', subtotal, discount, tooHigh);
+                    + ' — ', subtotal, discount, tooHigh, tax);
             } else {
                 bookingPreview.textContent = "Renseignez la date et l'heure d'arrivée.";
             }
@@ -1702,6 +1753,9 @@
         [arrivalDate, arrivalTime, bookingDuration, bookingRate].forEach(function (input) {
             input.addEventListener('input', refreshBooking);
             input.addEventListener('change', refreshBooking);
+        });
+        bookingForm.querySelectorAll('[name="adults"], [name="children"]').forEach(function (input) {
+            input.addEventListener('input', refreshBooking);
         });
         if (bookingRoom) {
             bookingRoom.addEventListener('change', function () {
@@ -3498,8 +3552,8 @@
         return node;
     };
 
-    var setTotal = function (total) {
-        totalBox.textContent = total === null ? '—' : 'Total estimé : ' + fcfa(total);
+    var setTotal = function (total, taxes) {
+        totalBox.textContent = total === null ? '—' : 'Total estimé : ' + fcfa(total) + (taxes > 0 ? ' (dont taxes ' + fcfa(taxes) + ')' : '');
         if (payments && payments.paymentLines) {
             payments.paymentLines.setDue(total === null ? '' : total);
         }
@@ -3524,7 +3578,7 @@
         (data.shortages || []).forEach(function (text) { result.appendChild(el('div', 'text-danger small', text)); });
         (data.warnings || []).forEach(function (text) { result.appendChild(el('div', 'text-warning-emphasis small', '⚠ ' + text)); });
         partialBox.hidden = !shortage;
-        setTotal(data.rooms > 0 ? data.total : null);
+        setTotal(data.rooms > 0 ? data.total : null, data.taxes || 0);
     };
 
     var renderErrors = function (errors) {
@@ -3750,4 +3804,21 @@
     poll();
     window.setInterval(poll, 60000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { poll(); } });
+})();
+
+/* Configuration → Taxes et frais: the fixed amount's base only shows for « Montant fixe », and the
+   unit follows the calculation (% / FCFA). Display only. */
+(function () {
+    document.querySelectorAll('form[data-tax-form]').forEach(function (form) {
+        var base = form.querySelector('[data-tax-base]');
+        var unit = form.querySelector('[data-tax-unit]');
+        var refresh = function () {
+            var checked = form.querySelector('[data-tax-calculation]:checked');
+            var fixed = checked && checked.value === 'montant';
+            if (base) { base.hidden = !fixed; }
+            if (unit) { unit.textContent = fixed ? 'FCFA' : '%'; }
+        };
+        form.querySelectorAll('[data-tax-calculation]').forEach(function (radio) { radio.addEventListener('change', refresh); });
+        refresh();
+    });
 })();

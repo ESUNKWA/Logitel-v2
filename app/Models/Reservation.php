@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Department;
 use App\Enums\InvoiceStatus;
 use App\Enums\PricingMode;
 use App\Enums\ReservationStatus;
@@ -10,6 +11,7 @@ use App\Models\Concerns\Audited;
 use App\Models\Concerns\RecordsCreator;
 use App\Support\Audit;
 use App\Support\BusinessDay;
+use App\Support\Taxes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -160,6 +162,8 @@ class Reservation extends Model
             'cancelled_at' => 'datetime',
             'is_guaranteed' => 'boolean',
             'total_amount' => 'decimal:2',
+            'tax_rules' => 'array',
+            'tax_amount' => 'decimal:2',
             'discount_value' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'discount_at' => 'datetime',
@@ -439,6 +443,42 @@ class Reservation extends Model
         return $this->hasSpecialRate() ? bcadd((string) $this->special_price, '0', 2) : $this->normalSubtotal();
     }
 
+    /** Units a fixed tax « par unité » counts: the duration (« Tarif négocié »: one agreement). */
+    public function taxUnits(): int
+    {
+        return $this->pricing_mode?->isNegotiated() ? 1 : max(1, (int) $this->duration);
+    }
+
+    /** People a fixed tax « par personne et par unité » counts: adults + children (at least one). */
+    public function taxPeople(): int
+    {
+        return max(1, (int) $this->adults + (int) $this->children);
+    }
+
+    /** The amount before taxes (subtotal − discount). */
+    public function netAmount(): string
+    {
+        return bcsub((string) $this->total_amount, (string) ($this->tax_amount ?? '0'), 2);
+    }
+
+    /**
+     * The file's tax lines, from its own snapshot (Taxes::lines()).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function taxLines(): array
+    {
+        return Taxes::lines($this->tax_rules, $this->netAmount(), $this->taxUnits(), $this->taxPeople());
+    }
+
+    /** What the invoice keeps of the taxes (never from input). */
+    public function invoiceTaxAttributes(): array
+    {
+        $lines = $this->taxLines();
+
+        return ['tax_lines' => $lines ?: null, 'tax_amount' => Taxes::total($lines)];
+    }
+
     /**
      * unit_rate × duration — the price without forfait.
      */
@@ -694,7 +734,17 @@ class Reservation extends Model
                     $reservation->discount_value = 0;
                 }
                 $reservation->discount_amount = $discount;
-                $reservation->total_amount = bcsub($subtotal, $discount, 2);
+
+                // Taxes and fees (client request, 2026-12-16), added on top: the taxes in force are
+                // taken when the file is made, or when a booking not started yet changes formula —
+                // then kept, so editing / deactivating a tax never changes an existing invoice (an
+                // extension is re-taxed with the file's own snapshot).
+                if (! $reservation->exists || ($reservation->isDirty('pricing_mode') && in_array($reservation->getOriginal('status'), [ReservationStatus::EnAttente, ReservationStatus::Confirmee], true))) {
+                    $reservation->tax_rules = Tax::rulesFor(Department::Hebergement, $mode) ?: null;
+                }
+                $net = bcsub($subtotal, $discount, 2);
+                $reservation->tax_amount = Taxes::amount($reservation->tax_rules, $net, $reservation->taxUnits(), $reservation->taxPeople());
+                $reservation->total_amount = bcadd($net, (string) $reservation->tax_amount, 2);
 
                 // Who granted the discount, and when (re-stamped when it changes; never from input).
                 if ($reservation->isDirty(['discount_type', 'discount_value', 'discount_amount'])) {
@@ -708,18 +758,18 @@ class Reservation extends Model
         static::created(function (Reservation $reservation) {
             // Same transaction as the number allocation: the sequence row stays locked until the
             // invoice is inserted, and a failed insert doesn't burn a number.
-            DB::transaction(fn () => $reservation->invoice()->create([
+            DB::transaction(fn () => $reservation->invoice()->make([
                 'number' => Invoice::generateNumber(),
                 'issued_at' => BusinessDay::today(), // invoices are dated by business day
                 'amount' => $reservation->total_amount,
                 'status' => InvoiceStatus::Impayee,
-            ]));
+            ])->forceFill($reservation->invoiceTaxAttributes())->save());
         });
 
         static::updated(function (Reservation $reservation) {
             // Extending a stay or changing its rate re-bills it: the invoice follows the amount.
-            if ($reservation->wasChanged('total_amount') && $reservation->invoice) {
-                $reservation->invoice->update(['amount' => $reservation->total_amount]);
+            if ($reservation->wasChanged(['total_amount', 'tax_amount']) && $reservation->invoice) {
+                $reservation->invoice->forceFill(['amount' => $reservation->total_amount] + $reservation->invoiceTaxAttributes())->save();
                 $reservation->invoice->recalculateStatus();
             }
 

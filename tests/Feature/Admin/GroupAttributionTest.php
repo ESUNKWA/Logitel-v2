@@ -256,4 +256,47 @@ class GroupAttributionTest extends TestCase
         $this->get(route('admin.reservation-groups.show', $this->group))->assertOk()->assertDontSee('<img src=x onerror=alert(1)>', false);
         $this->get(route('admin.affectations.show', $this->room('101')))->assertOk()->assertDontSee('<img src=x onerror=alert(1)>', false);
     }
+
+    public function test_the_attendance_list_prints_who_actually_came(): void
+    {
+        // Nobody yet: no button, an empty list.
+        $this->get(route('admin.reservation-groups.show', $this->group))->assertOk()->assertDontSee('Liste de présence');
+        $this->get(route('admin.reservation-groups.presence', $this->group))->assertOk()->assertSee("Aucun salarié n'est encore arrivé.", false);
+
+        $this->travelTo(Carbon::parse('2026-12-20 23:00'));
+        $this->attribute($this->room('101'))->assertSessionHasNoErrors();
+        $this->attribute($this->room('102'), ['last_name' => 'Bamba', 'first_name' => 'Ali', 'phone' => '0506070809'])->assertSessionHasNoErrors();
+        $this->travelTo(Carbon::parse('2026-12-21 10:00'));
+        $this->post(route('admin.affectations.check-out', $this->room('102')))->assertSessionHasNoErrors();
+
+        $this->get(route('admin.reservation-groups.show', $this->group))->assertOk()
+            ->assertSee(route('admin.reservation-groups.presence', $this->group))
+            ->assertSee('phone-hidden"><i class="fas fa-print"></i> Liste de présence', false);
+
+        $page = $this->get(route('admin.reservation-groups.presence', $this->group))->assertOk()
+            ->assertSee('LISTE DE PRÉSENCE')->assertSee('Orange CI')->assertSee($this->group->reference())
+            ->assertSeeInOrder(['Awa Koné', '07 08 09 10 11', 'N°101', '20/12/2026 23h00', 'encore présent', 'Ali Bamba', '05 06 07 08 09', 'N°102', '21/12/2026 10h00'])
+            ->assertSee('Présents :</strong> 2 sur 3', false)
+            ->assertDontSee('N°103')
+            ->assertDontSee('FCFA');
+        $this->assertTrue(ActivityLog::query()->where('action', 'export.group_presence')->where('subject_id', $this->group->id)->exists());
+
+        // A cancelled room never shows up.
+        $this->room('103')->update(['status' => ReservationStatus::Annulee]);
+        $this->get(route('admin.reservation-groups.presence', $this->group))->assertSee('2 sur 2', false);
+    }
+
+    public function test_the_attendance_list_needs_the_reservations_permission_and_escapes_names(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-20 23:00'));
+        $this->attribute($this->room('101'), ['last_name' => '<img src=x onerror=alert(1)>'])->assertSessionHasNoErrors();
+        $this->get(route('admin.reservation-groups.presence', $this->group))->assertOk()->assertDontSee('<img src=x', false);
+
+        $this->get(route('admin.reservation-groups.presence', $this->group->id + 99))->assertNotFound();
+
+        $role = Role::create(['name' => 'Ménage']);
+        $role->syncPermissions(['rooms.view']);
+        $this->actingAs(User::factory()->create(['role_id' => $role->id]))
+            ->get(route('admin.reservation-groups.presence', $this->group))->assertForbidden();
+    }
 }

@@ -11,6 +11,7 @@ use App\Models\Guest;
 use App\Models\Reservation;
 use App\Models\ReservationGroup;
 use App\Models\RoomType;
+use App\Support\Audit;
 use App\Support\GroupBooking;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -95,7 +96,8 @@ class GroupReservationController extends Controller
             'rooms' => GroupBooking::roomCount($plan),
             'requested' => array_sum(array_map(fn (array $l) => $l['quantity'], $plan)),
             'subtotal' => (float) GroupBooking::subtotal($plan),
-            'total' => (float) GroupBooking::total($plan, $discount),
+            'total' => (float) GroupBooking::total($plan, $discount, $mode, (int) $input['expected_people']),
+            'taxes' => (float) bcsub(GroupBooking::total($plan, $discount, $mode, (int) $input['expected_people']), GroupBooking::total($plan, $discount), 2),
             'capacity' => GroupBooking::capacity($plan),
             'shortages' => GroupBooking::shortages($plan),
             'warnings' => GroupBooking::warnings($plan, (int) $input['expected_people']),
@@ -161,6 +163,37 @@ class GroupReservationController extends Controller
             'reasons' => $pending->mapWithKeys(fn (Reservation $r) => [$r->id => GroupBooking::attributionError($r)]),
             'attributed' => $reservations->filter(fn (Reservation $r) => $r->hasStarted())->values(),
             'cancelled' => $reservations->filter(fn (Reservation $r) => $r->status === ReservationStatus::Annulee)->values(),
+        ]);
+    }
+
+    /**
+     * Printable attendance list (client request, 2026-12-15): the group's employees who actually
+     * came — rooms checked in (in progress or left), never cancelled ones nor rooms still waiting.
+     * Names, phones, rooms and real arrival / departure times; no amount. Logged in the journal.
+     */
+    public function presence(ReservationGroup $reservationGroup): View
+    {
+        $reservationGroup->load('guest');
+        $present = $reservationGroup->reservations()
+            ->whereIn('status', [ReservationStatus::Enregistree, ReservationStatus::Terminee])
+            ->with(['room.roomType', 'occupant'])
+            ->get()
+            ->sortBy([
+                fn (Reservation $a, Reservation $b) => ($a->checked_in_at ?? $a->check_in) <=> ($b->checked_in_at ?? $b->check_in),
+                fn (Reservation $a, Reservation $b) => strnatcasecmp((string) $a->room?->number, (string) $b->room?->number),
+            ])
+            ->values();
+
+        Audit::record(
+            'export.group_presence', 'export',
+            'Impression de la liste de présence du groupe '.$reservationGroup->reference().' ('.$present->count().' personne'.($present->count() > 1 ? 's' : '').')',
+            'reservation_group', $reservationGroup->id, $reservationGroup->reference(),
+        );
+
+        return view('admin.reservation-groups.presence', [
+            'group' => $reservationGroup,
+            'present' => $present,
+            'expected' => $reservationGroup->reservations()->where('status', '!=', ReservationStatus::Annulee)->count(),
         ]);
     }
 

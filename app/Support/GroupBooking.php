@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\Department;
 use App\Enums\PaymentMethod;
 use App\Enums\PricingMode;
 use App\Enums\ReservationStatus;
@@ -12,6 +13,7 @@ use App\Models\ReservationGroup;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\StayRequest;
+use App\Models\Tax;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -145,15 +147,27 @@ final class GroupBooking
             bcmul(bcmul($line['rate'], (string) $line['duration'], 2), (string) $line['rooms']->count(), 2), 2), '0');
     }
 
-    /** Amount after a percentage discount — the same rule as Reservation::discountFor(), room by room. */
-    public static function total(array $plan, ?string $discountPercent): string
+    /**
+     * Amount after a percentage discount — the same rule as Reservation::discountFor(), room by
+     * room — plus each room's taxes in force for the formula (client request, 2026-12-16), with
+     * the people spread over the rooms in the same order as book().
+     */
+    public static function total(array $plan, ?string $discountPercent, ?PricingMode $mode = null, int $people = 0): string
     {
-        return array_reduce($plan, function (string $sum, array $line) use ($discountPercent) {
+        $rules = $mode ? Tax::rulesFor(Department::Hebergement, $mode) : [];
+        $adults = self::spreadPeople($people, self::roomCount($plan));
+        $i = 0;
+        $sum = '0';
+        foreach ($plan as $line) {
             $room = bcmul($line['rate'], (string) $line['duration'], 2);
             $net = bcsub($room, Reservation::discountFor($room, $discountPercent ? Reservation::DISCOUNT_PERCENT : null, (string) ($discountPercent ?? '0')), 2);
+            foreach ($line['rooms'] as $unused) {
+                $units = $mode?->isNegotiated() ? 1 : (int) $line['duration'];
+                $sum = bcadd($sum, bcadd($net, Taxes::amount($rules, $net, $units, $adults[$i++] ?? 1), 2), 2);
+            }
+        }
 
-            return bcadd($sum, bcmul($net, (string) $line['rooms']->count(), 2), 2);
-        }, '0');
+        return $sum;
     }
 
     /** Adults the rooms given can host (capacity of each room's type). */
