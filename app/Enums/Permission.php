@@ -46,6 +46,7 @@ enum Permission: string
     case RolesManage = 'roles.manage';
     case SettingsManage = 'settings.manage';
     case TaxesManage = 'taxes.manage';
+    case TaxesReport = 'taxes.report';
     case ActivityView = 'activity.view';
     case SiteManage = 'site.manage';
     case SiteStats = 'site.stats';
@@ -87,6 +88,7 @@ enum Permission: string
             self::UsersManage => 'Gérer les comptes du personnel',
             self::RolesManage => 'Gérer les rôles et leurs permissions',
             self::TaxesManage => 'Configurer les taxes et frais (libellé, calcul, services concernés, activation)',
+            self::TaxesReport => 'Voir et exporter le rapport des taxes collectées (facturées et encaissées, par taxe et par service)',
             self::SettingsManage => "Modifier les paramètres de l'hôtel (journée commerciale, horaires des tarifs)",
             self::ActivityView => "Consulter le journal d'activité (qui a fait quoi, quand) et l'exporter",
             self::SiteManage => 'Gérer le contenu du site web (accueil, services, galerie, événements)',
@@ -110,7 +112,7 @@ enum Permission: string
             self::DashboardRevenue => 'Tableau de bord',
             self::AlertsCheckout, self::AlertsGroupArrivals => 'Alertes',
             self::DutyTake, self::DutyManage => 'Prise de service',
-            self::UsersManage, self::RolesManage, self::SettingsManage, self::TaxesManage, self::ActivityView => 'Administration',
+            self::UsersManage, self::RolesManage, self::SettingsManage, self::TaxesManage, self::TaxesReport, self::ActivityView => 'Administration',
             self::SiteManage, self::SiteStats => 'Site web',
             self::ModulesManage => 'Prestataire',
         };

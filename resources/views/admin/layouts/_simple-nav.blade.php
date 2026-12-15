@@ -98,6 +98,9 @@
         @can('dashboard.revenue')
             <li><a class="dropdown-item" href="{{ route('admin.pilotage.index') }}"><i class="far fa-chart-line"></i> Pilotage</a></li>
         @endcan
+        @can('taxes.report')
+            <li><a class="dropdown-item" href="{{ route('admin.tax-report.index') }}"><i class="far fa-percent"></i> Taxes collectées</a></li>
+        @endcan
         @can('expenses.access')
             @php($pendingExpenses = auth()->user()->can('expenses.validate') ? \App\Models\Expense::query()->pending()->count() : 0)
             <li><a class="dropdown-item" href="{{ route('admin.expenses.index') }}"><i class="far fa-receipt"></i> Dépenses @if ($pendingExpenses)<span class="badge bg-warning text-dark" title="Dépenses à valider">{{ $pendingExpenses }}</span>@endif</a></li>

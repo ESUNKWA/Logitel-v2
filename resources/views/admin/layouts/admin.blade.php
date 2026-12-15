@@ -127,6 +127,11 @@
                             <i class="far fa-chart-line"></i> Pilotage
                         </a>
                     @endcan
+                    @can('taxes.report')
+                        <a href="{{ route('admin.tax-report.index') }}" class="{{ request()->routeIs('admin.tax-report.*') ? 'active' : '' }}">
+                            <i class="far fa-percent"></i> Taxes collectées
+                        </a>
+                    @endcan
                     @can('expenses.access')
                         <a href="{{ route('admin.expenses.index') }}" class="{{ request()->routeIs('admin.expenses.*', 'admin.expense-categories.*') ? 'active' : '' }}">
                             <i class="far fa-receipt"></i> Dépenses

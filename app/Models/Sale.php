@@ -7,6 +7,7 @@ use App\Enums\ReservationStatus;
 use App\Models\Concerns\Audited;
 use App\Models\Concerns\RecordsCreator;
 use App\Support\Audit;
+use App\Support\BusinessDay;
 use App\Support\Taxes;
 use App\Support\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
@@ -249,7 +250,8 @@ class Sale extends Model
             Audit::muted(fn () => $sale->save());
             $sale->writeLines($lines);
 
-            $invoice = new Invoice(['number' => Invoice::generateNumber(), 'issued_at' => now()->toDateString(), 'amount' => $sale->total_amount, 'status' => 'impayee']);
+            // Dated by business day, like the stays' invoices (a sale at 02:00 belongs to the day before).
+            $invoice = new Invoice(['number' => Invoice::generateNumber(), 'issued_at' => BusinessDay::today()->toDateString(), 'amount' => $sale->total_amount, 'status' => 'impayee']);
             $invoice->forceFill(['sale_id' => $sale->id, 'department' => $department->value, 'tax_lines' => $taxLines ?: null, 'tax_amount' => Taxes::total($taxLines)])->save();
             // A sale of 0 F (e.g. a pool entry included in the stay) is settled from the start.
             $invoice->recalculateStatus();

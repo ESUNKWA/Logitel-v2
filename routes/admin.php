@@ -50,6 +50,7 @@ use App\Http\Controllers\Admin\Site\SiteStatsController;
 use App\Http\Controllers\Admin\SpecialRateController;
 use App\Http\Controllers\Admin\StayRequestController;
 use App\Http\Controllers\Admin\TaxController;
+use App\Http\Controllers\Admin\TaxReportController;
 use App\Http\Controllers\Admin\TrashController;
 use App\Http\Controllers\Admin\UiModeController;
 use App\Http\Controllers\Admin\UserController;
@@ -101,6 +102,9 @@ Route::domain(config('routing.admin_domain'))->prefix(config('routing.admin_pref
         // « Pilotage »: turnover (cash received) globally and per service, over a period.
         Route::get('/pilotage', [PilotageController::class, 'index'])->middleware('can:dashboard.revenue')->name('pilotage.index');
         Route::get('/pilotage/export', [PilotageController::class, 'export'])->middleware('can:dashboard.revenue')->name('pilotage.export');
+        // « Taxes collectées »: billed and collected taxes over a period (taxes step 3).
+        Route::get('/taxes-collectees', [TaxReportController::class, 'index'])->middleware('can:taxes.report')->name('tax-report.index');
+        Route::get('/taxes-collectees/export', [TaxReportController::class, 'export'])->middleware('can:taxes.report')->name('tax-report.export');
         // Sales of the other services (restaurant, beach & pool), whitelisted in the URL.
         Route::prefix('/ventes/{department}')->where(['department' => 'restauration|bar|plage-piscine'])->middleware(EnsureServiceOffered::class)->group(function () {
             Route::get('/', [SaleController::class, 'index'])->middleware('can:sales.create')->name('sales.index');
